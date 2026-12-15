@@ -13,8 +13,8 @@ class SettingsActivity : AppCompatActivity() {
         b = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        b.inputSymbols.setText(Prefs.symbols(this).joinToString(","))
-        b.inputRotate.setText(Prefs.rotateSec(this).toString())
+        b.inputSymbol.setText(Prefs.symbol(this))
+        b.inputSlide.setText(Prefs.slideSec(this).toString())
         b.inputRefresh.setText(Prefs.refreshSec(this).toString())
         b.inputAbove.setText(Prefs.alertAbove(this))
         b.inputBelow.setText(Prefs.alertBelow(this))
@@ -23,16 +23,16 @@ class SettingsActivity : AppCompatActivity() {
         b.checkSound.isChecked = Prefs.soundEnabled(this)
 
         b.btnSave.setOnClickListener {
-            Prefs.setSymbols(this, b.inputSymbols.text.toString().ifBlank { "nasdaq" })
-            Prefs.setRotateSec(this, b.inputRotate.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 20)
+            Prefs.setSymbol(this, b.inputSymbol.text.toString().ifBlank { "nasdaq" })
+            Prefs.setSlideSec(this, b.inputSlide.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 15)
             Prefs.setRefreshSec(this, b.inputRefresh.text.toString().toIntOrNull()?.coerceAtLeast(2) ?: 5)
             Prefs.setAlertAbove(this, b.inputAbove.text.toString().trim())
             Prefs.setAlertBelow(this, b.inputBelow.text.toString().trim())
             val mode = b.inputMode.text.toString().trim().lowercase().ifBlank { "cross" }
             Prefs.setAlertMode(this, if (mode == "state") "state" else "cross")
-            Prefs.setDriftPx(this, b.inputDrift.text.toString().toIntOrNull()?.coerceIn(0, 80) ?: 18)
+            Prefs.setDriftPx(this, b.inputDrift.text.toString().toIntOrNull()?.coerceIn(0, 80) ?: 12)
             Prefs.setSoundEnabled(this, b.checkSound.isChecked)
-            Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "?????????", Toast.LENGTH_SHORT).show()
             finish()
         }
         b.btnCancel.setOnClickListener { finish() }

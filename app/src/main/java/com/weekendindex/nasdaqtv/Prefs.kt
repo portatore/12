@@ -5,19 +5,19 @@ import android.content.Context
 object Prefs {
     private const val FILE = "nasdaq_tv_prefs"
 
-    fun symbols(ctx: Context): MutableList<String> {
+    fun symbol(ctx: Context): String {
         val raw = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getString("symbols", "nasdaq,sp500,gold,bitcoin") ?: "nasdaq"
-        val list = raw.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toMutableList()
-        return if (list.isEmpty()) mutableListOf("nasdaq") else list
+            .getString("symbol", "nasdaq") ?: "nasdaq"
+        val s = raw.trim().lowercase()
+        return if (s.isEmpty()) "nasdaq" else s
+    }
+    fun setSymbol(ctx: Context, value: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("symbol", value.trim().lowercase()).apply()
     }
 
-    fun setSymbols(ctx: Context, value: String) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("symbols", value).apply()
-    }
-
-    fun rotateSec(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("rotate_sec", 20)
-    fun setRotateSec(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("rotate_sec", v).apply()
+    // Image slideshow interval (seconds). 0 = off.
+    fun slideSec(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("slide_sec", 15)
+    fun setSlideSec(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("slide_sec", v).apply()
 
     fun refreshSec(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("refresh_sec", 5)
     fun setRefreshSec(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("refresh_sec", v).apply()
@@ -31,7 +31,7 @@ object Prefs {
     fun alertMode(ctx: Context): String = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("alert_mode", "cross") ?: "cross" // cross|state
     fun setAlertMode(ctx: Context, v: String) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("alert_mode", v).apply()
 
-    fun driftPx(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("drift_px", 18)
+    fun driftPx(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("drift_px", 12)
     fun setDriftPx(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("drift_px", v).apply()
 
     fun soundEnabled(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("sound_enabled", true)

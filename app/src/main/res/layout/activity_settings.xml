@@ -13,58 +13,58 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Настройки Nasdaq TV"
+            android:text="?????????"
             android:textColor="@color/fg"
             android:textSize="34sp"
             android:textStyle="bold" />
 
-        <TextView style="@style/Label" android:text="Символы для слайд-шоу (через запятую)" />
+        <TextView style="@style/Label" android:text="?????? (????). ?? ????????? nasdaq" />
         <EditText
-            android:id="@+id/inputSymbols"
+            android:id="@+id/inputSymbol"
             style="@style/Input"
-            android:hint="nasdaq,sp500,gold,bitcoin"
+            android:hint="nasdaq"
             android:inputType="text" />
 
-        <TextView style="@style/Label" android:text="Интервал слайд-шоу (сек, 0 = выключено)" />
+        <TextView style="@style/Label" android:text="???????? ?????-??? ???????? (???, 0 = ????)" />
         <EditText
-            android:id="@+id/inputRotate"
+            android:id="@+id/inputSlide"
             style="@style/Input"
-            android:hint="20"
+            android:hint="15"
             android:inputType="number" />
 
-        <TextView style="@style/Label" android:text="Обновление цены (сек)" />
+        <TextView style="@style/Label" android:text="?????????? ???? (???)" />
         <EditText
             android:id="@+id/inputRefresh"
             style="@style/Input"
             android:hint="5"
             android:inputType="number" />
 
-        <TextView style="@style/Label" android:text="Алерт: цена ВЫШЕ уровня" />
+        <TextView style="@style/Label" android:text="?????: ???? ???? ??????" />
         <EditText
             android:id="@+id/inputAbove"
             style="@style/Input"
-            android:hint="например 26500"
+            android:hint="???????? 26500"
             android:inputType="numberDecimal|numberSigned" />
 
-        <TextView style="@style/Label" android:text="Алерт: цена НИЖЕ уровня" />
+        <TextView style="@style/Label" android:text="?????: ???? ???? ??????" />
         <EditText
             android:id="@+id/inputBelow"
             style="@style/Input"
-            android:hint="например 25500"
+            android:hint="???????? 25500"
             android:inputType="numberDecimal|numberSigned" />
 
-        <TextView style="@style/Label" android:text="Режим алерта: cross (пробитие) или state (пока за уровнем)" />
+        <TextView style="@style/Label" android:text="????? ??????: cross (????????) ??? state (???? ?? ???????)" />
         <EditText
             android:id="@+id/inputMode"
             style="@style/Input"
             android:hint="cross"
             android:inputType="text" />
 
-        <TextView style="@style/Label" android:text="Анти-выгорание: сдвиг (пиксели, 0 = выкл)" />
+        <TextView style="@style/Label" android:text="????-?????????: ????? (???????, 0 = ????)" />
         <EditText
             android:id="@+id/inputDrift"
             style="@style/Input"
-            android:hint="18"
+            android:hint="12"
             android:inputType="number" />
 
         <CheckBox
@@ -72,7 +72,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="Звуковой сигнал при алерте"
+            android:text="???????? ?????? ??? ??????"
             android:textColor="@color/fg"
             android:textSize="20sp" />
 
@@ -86,21 +86,21 @@
                 android:id="@+id/btnSave"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Сохранить" />
+                android:text="?????????" />
 
             <Button
                 android:id="@+id/btnCancel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:text="Назад" />
+                android:text="?????" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Доступные символы: nasdaq, sp500, gold, silver, bitcoin, ethereum, wti, brent, natgas, eur-usd, gbp-usd, usd-jpy, aud-usd. Данные: weekendindex.com (индикативные)."
+            android:text="?????-??? ??????????? ??????? ???????? (?? ???????). ?????? ???????? ????. ????????? ???????: nasdaq, sp500, gold, silver, bitcoin, ethereum, wti, brent, natgas, eur-usd, gbp-usd, usd-jpy, aud-usd. ??????: weekendindex.com (????????????)."
             android:textColor="@color/muted"
             android:textSize="16sp" />
     </LinearLayout>
