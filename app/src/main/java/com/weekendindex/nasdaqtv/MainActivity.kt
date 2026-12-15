@@ -119,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         binding.bgImageA.setImageResource(slides[0])
         binding.bgImageB.setImageResource(slides.getOrNull(1) ?: slides[0])
         binding.btnSettings.requestFocus()
+        binding.btnSettings.postDelayed({ binding.btnSettings.requestFocus() }, 300)
     }
 
     override fun onResume() {
@@ -464,10 +465,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { nextSlide(true); restartSlideTimer(); true }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { prevSlide(true); restartSlideTimer(); true }
+            // When focus is on buttons, let D-pad move focus normally.
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                if (currentFocus is android.widget.Button) return super.onKeyDown(keyCode, event)
+                nextSlide(true); restartSlideTimer(); true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                if (currentFocus is android.widget.Button) return super.onKeyDown(keyCode, event)
+                prevSlide(true); restartSlideTimer(); true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (currentFocus !is android.widget.Button) { binding.btnSettings.requestFocus(); return true }
+                super.onKeyDown(keyCode, event)
+            }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePause(); true }
-            KeyEvent.KEYCODE_MENU -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
             else -> super.onKeyDown(keyCode, event)
         }
     }

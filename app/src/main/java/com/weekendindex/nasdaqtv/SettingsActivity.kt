@@ -36,5 +36,8 @@ class SettingsActivity : AppCompatActivity() {
             finish()
         }
         b.btnCancel.setOnClickListener { finish() }
+
+        // Make TV navigation obvious: focus first editable field.
+        b.inputSymbol.requestFocus()
     }
 }
