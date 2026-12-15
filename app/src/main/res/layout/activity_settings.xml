@@ -1,0 +1,107 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Настройки Nasdaq TV"
+            android:textColor="@color/fg"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+
+        <TextView style="@style/Label" android:text="Символы для слайд-шоу (через запятую)" />
+        <EditText
+            android:id="@+id/inputSymbols"
+            style="@style/Input"
+            android:hint="nasdaq,sp500,gold,bitcoin"
+            android:inputType="text" />
+
+        <TextView style="@style/Label" android:text="Интервал слайд-шоу (сек, 0 = выключено)" />
+        <EditText
+            android:id="@+id/inputRotate"
+            style="@style/Input"
+            android:hint="20"
+            android:inputType="number" />
+
+        <TextView style="@style/Label" android:text="Обновление цены (сек)" />
+        <EditText
+            android:id="@+id/inputRefresh"
+            style="@style/Input"
+            android:hint="5"
+            android:inputType="number" />
+
+        <TextView style="@style/Label" android:text="Алерт: цена ВЫШЕ уровня" />
+        <EditText
+            android:id="@+id/inputAbove"
+            style="@style/Input"
+            android:hint="например 26500"
+            android:inputType="numberDecimal|numberSigned" />
+
+        <TextView style="@style/Label" android:text="Алерт: цена НИЖЕ уровня" />
+        <EditText
+            android:id="@+id/inputBelow"
+            style="@style/Input"
+            android:hint="например 25500"
+            android:inputType="numberDecimal|numberSigned" />
+
+        <TextView style="@style/Label" android:text="Режим алерта: cross (пробитие) или state (пока за уровнем)" />
+        <EditText
+            android:id="@+id/inputMode"
+            style="@style/Input"
+            android:hint="cross"
+            android:inputType="text" />
+
+        <TextView style="@style/Label" android:text="Анти-выгорание: сдвиг (пиксели, 0 = выкл)" />
+        <EditText
+            android:id="@+id/inputDrift"
+            style="@style/Input"
+            android:hint="18"
+            android:inputType="number" />
+
+        <CheckBox
+            android:id="@+id/checkSound"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Звуковой сигнал при алерте"
+            android:textColor="@color/fg"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSave"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Сохранить" />
+
+            <Button
+                android:id="@+id/btnCancel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:text="Назад" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Доступные символы: nasdaq, sp500, gold, silver, bitcoin, ethereum, wti, brent, natgas, eur-usd, gbp-usd, usd-jpy, aud-usd. Данные: weekendindex.com (индикативные)."
+            android:textColor="@color/muted"
+            android:textSize="16sp" />
+    </LinearLayout>
+</ScrollView>
