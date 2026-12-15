@@ -65,7 +65,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="???? (???)"
+            android:text="Date (MSK)"
             android:textColor="@color/muted"
             android:textSize="22sp"
             app:layout_constraintStart_toStartOf="@id/clockText"
@@ -87,7 +87,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="end"
-            android:text="???????????..."
+            android:text="Connecting..."
             android:textColor="@color/warn"
             android:textSize="18sp"
             app:layout_constraintEnd_toEndOf="parent"
@@ -99,7 +99,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="end"
-            android:text="??????????: ?"
+            android:text="Updated: --"
             android:textColor="@color/muted"
             android:textSize="18sp"
             app:layout_constraintEnd_toEndOf="parent"
@@ -111,7 +111,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="end"
-            android:text="????? 1/1"
+            android:text="Slide 1/1"
             android:textColor="@color/muted"
             android:textSize="18sp"
             app:layout_constraintEnd_toEndOf="parent"
@@ -148,7 +148,7 @@
                     android:id="@+id/marketText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="?"
+                    android:text="--"
                     android:textColor="@color/muted"
                     android:textSize="20sp" />
             </LinearLayout>
@@ -158,7 +158,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="?"
+                android:text="--"
                 android:textColor="@color/fg"
                 android:textSize="124sp"
                 android:textStyle="bold" />
@@ -172,7 +172,7 @@
                     android:id="@+id/changePctText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="?"
+                    android:text="--"
                     android:textColor="@color/muted"
                     android:textSize="42sp"
                     android:textStyle="bold" />
@@ -181,7 +181,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="28dp"
-                    android:text="?"
+                    android:text="--"
                     android:textColor="@color/muted"
                     android:textSize="42sp"
                     android:textStyle="bold" />
@@ -190,7 +190,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="28dp"
-                    android:text="? since close"
+                    android:text="-- since close"
                     android:textColor="@color/muted"
                     android:textSize="30sp" />
             </LinearLayout>
@@ -200,7 +200,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
-                android:text="24h High: ?   24h Low: ?   Prev close: ?"
+                android:text="24h High: --   24h Low: --   Prev close: --"
                 android:textColor="@color/muted"
                 android:textSize="24sp" />
 
@@ -211,7 +211,7 @@
                 android:layout_marginTop="20dp"
                 android:background="#44FFCC66"
                 android:padding="14dp"
-                android:text="?????"
+                android:text="ALERT"
                 android:textColor="#FFE3A3"
                 android:textSize="28sp"
                 android:textStyle="bold"
@@ -233,7 +233,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:focusable="true"
-                android:text="?????????" />
+                android:text="Settings" />
 
             <Button
                 android:id="@+id/btnPause"
@@ -241,7 +241,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:focusable="true"
-                android:text="?????" />
+                android:text="Pause" />
 
             <Button
                 android:id="@+id/btnPrev"
@@ -249,7 +249,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:focusable="true"
-                android:text="? ????????" />
+                android:text="Prev image" />
 
             <Button
                 android:id="@+id/btnNext"
@@ -257,7 +257,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:focusable="true"
-                android:text="???????? ?" />
+                android:text="Next image" />
 
             <Button
                 android:id="@+id/btnRefresh"
@@ -265,7 +265,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:focusable="true"
-                android:text="????????" />
+                android:text="Refresh" />
         </LinearLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>

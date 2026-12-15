@@ -13,54 +13,54 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="?????????"
+            android:text="Settings"
             android:textColor="@color/fg"
             android:textSize="34sp"
             android:textStyle="bold" />
 
-        <TextView style="@style/Label" android:text="?????? (????). ?? ????????? nasdaq" />
+        <TextView style="@style/Label" android:text="Symbol (single). Default: nasdaq" />
         <EditText
             android:id="@+id/inputSymbol"
             style="@style/Input"
             android:hint="nasdaq"
             android:inputType="text" />
 
-        <TextView style="@style/Label" android:text="???????? ?????-??? ???????? (???, 0 = ????)" />
+        <TextView style="@style/Label" android:text="Image slideshow interval (sec, 0 = off)" />
         <EditText
             android:id="@+id/inputSlide"
             style="@style/Input"
             android:hint="15"
             android:inputType="number" />
 
-        <TextView style="@style/Label" android:text="?????????? ???? (???)" />
+        <TextView style="@style/Label" android:text="Price refresh (sec)" />
         <EditText
             android:id="@+id/inputRefresh"
             style="@style/Input"
             android:hint="5"
             android:inputType="number" />
 
-        <TextView style="@style/Label" android:text="?????: ???? ???? ??????" />
+        <TextView style="@style/Label" android:text="Alert: price ABOVE level" />
         <EditText
             android:id="@+id/inputAbove"
             style="@style/Input"
-            android:hint="???????? 26500"
+            android:hint="e.g. 26500"
             android:inputType="numberDecimal|numberSigned" />
 
-        <TextView style="@style/Label" android:text="?????: ???? ???? ??????" />
+        <TextView style="@style/Label" android:text="Alert: price BELOW level" />
         <EditText
             android:id="@+id/inputBelow"
             style="@style/Input"
-            android:hint="???????? 25500"
+            android:hint="e.g. 25500"
             android:inputType="numberDecimal|numberSigned" />
 
-        <TextView style="@style/Label" android:text="????? ??????: cross (????????) ??? state (???? ?? ???????)" />
+        <TextView style="@style/Label" android:text="Alert mode: cross or state" />
         <EditText
             android:id="@+id/inputMode"
             style="@style/Input"
             android:hint="cross"
             android:inputType="text" />
 
-        <TextView style="@style/Label" android:text="????-?????????: ????? (???????, 0 = ????)" />
+        <TextView style="@style/Label" android:text="Anti burn-in shift (pixels, 0 = off)" />
         <EditText
             android:id="@+id/inputDrift"
             style="@style/Input"
@@ -72,7 +72,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="???????? ?????? ??? ??????"
+            android:text="Sound alert"
             android:textColor="@color/fg"
             android:textSize="20sp" />
 
@@ -86,21 +86,21 @@
                 android:id="@+id/btnSave"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="?????????" />
+                android:text="Save" />
 
             <Button
                 android:id="@+id/btnCancel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:text="?????" />
+                android:text="Back" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="?????-??? ??????????? ??????? ???????? (?? ???????). ?????? ???????? ????. ????????? ???????: nasdaq, sp500, gold, silver, bitcoin, ethereum, wti, brent, natgas, eur-usd, gbp-usd, usd-jpy, aud-usd. ??????: weekendindex.com (????????????)."
+            android:text="Slideshow changes background images only. The symbol stays the same (default Nasdaq). Symbols: nasdaq, sp500, gold, silver, bitcoin, ethereum, wti, brent, natgas, eur-usd, gbp-usd, usd-jpy, aud-usd. Data is indicative (weekendindex.com)."
             android:textColor="@color/muted"
             android:textSize="16sp" />
     </LinearLayout>
