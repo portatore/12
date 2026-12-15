@@ -1,4 +1,4 @@
-﻿package com.weekendindex.nasdaqtv
+package com.weekendindex.nasdaqtv
 
 import android.os.Bundle
 import android.widget.Toast

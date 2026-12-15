@@ -1,4 +1,4 @@
-﻿package com.weekendindex.nasdaqtv
+package com.weekendindex.nasdaqtv
 
 import android.content.Context
 

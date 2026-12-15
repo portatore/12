@@ -1,4 +1,4 @@
-﻿# Nasdaq TV Dashboard (Android TV / Google TV)
+# Nasdaq TV Dashboard (Android TV / Google TV)
 
 Полноценное Android TV приложение (Kotlin, Leanback launcher compatible) для отображения котировок WeekendIndex на телевизоре.
 

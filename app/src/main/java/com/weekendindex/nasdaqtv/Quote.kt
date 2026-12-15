@@ -1,4 +1,4 @@
-﻿package com.weekendindex.nasdaqtv
+package com.weekendindex.nasdaqtv
 
 data class Quote(
     val symbol: String,
