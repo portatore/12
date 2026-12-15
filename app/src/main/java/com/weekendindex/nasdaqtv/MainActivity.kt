@@ -37,7 +37,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
@@ -48,12 +47,23 @@ class MainActivity : AppCompatActivity() {
         .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    private var symbols: MutableList<String> = mutableListOf("nasdaq")
-    private var symbolIndex = 0
+    private var symbol: String = "nasdaq"
     private var paused = false
-    private var lastPrices = mutableMapOf<String, Double>()
-    private var alertState = mutableMapOf<String, Pair<Boolean, Boolean>>() // above,below fired-state
+    private var lastPrice: Double? = null
+    private var aboveState = false
+    private var belowState = false
     private var tone: ToneGenerator? = null
+
+    // Slideshow of background images (NOT symbols)
+    private val slides = intArrayOf(
+        R.drawable.bg_slide_1,
+        R.drawable.bg_slide_2,
+        R.drawable.bg_slide_3,
+        R.drawable.bg_slide_4,
+        R.drawable.bg_slide_5
+    )
+    private var slideIndex = 0
+    private var showingA = true
 
     private val mskZone = ZoneId.of("Europe/Moscow")
     private val nyZone = ZoneId.of("America/New_York")
@@ -65,7 +75,8 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             val now = Instant.now()
             binding.clockText.text = timeFmtMsk.format(now)
-            binding.dateText.text = dateFmtMsk.format(now).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() }
+            val d = dateFmtMsk.format(now)
+            binding.dateText.text = d.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() }
             binding.nyText.text = "New York: " + timeFmtNy.format(now)
             applyDrift()
             handler.postDelayed(this, 1000)
@@ -79,15 +90,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val rotateRunnable = object : Runnable {
+    private val slideRunnable = object : Runnable {
         override fun run() {
-            val rotate = Prefs.rotateSec(this@MainActivity)
-            if (!paused && rotate > 0 && symbols.size > 1) {
-                symbolIndex = (symbolIndex + 1) % symbols.size
-                updateSlideLabel()
-                fetchCurrent()
+            val sec = Prefs.slideSec(this@MainActivity)
+            if (!paused && sec > 0 && slides.size > 1) {
+                nextSlide(animate = true)
             }
-            handler.postDelayed(this, ((rotate.coerceAtLeast(5)) * 1000).toLong())
+            val nextSec = Prefs.slideSec(this@MainActivity).coerceAtLeast(5)
+            handler.postDelayed(this, (nextSec * 1000).toLong())
         }
     }
 
@@ -102,11 +112,12 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnPause.setOnClickListener { togglePause() }
-        binding.btnNext.setOnClickListener { nextSymbol() }
-        binding.btnPrev.setOnClickListener { prevSymbol() }
+        binding.btnNext.setOnClickListener { nextSlide(animate = true); restartSlideTimer() }
+        binding.btnPrev.setOnClickListener { prevSlide(animate = true); restartSlideTimer() }
         binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true) }
 
-        // Make buttons D-pad friendly
+        binding.bgImageA.setImageResource(slides[0])
+        binding.bgImageB.setImageResource(slides.getOrNull(1) ?: slides[0])
         binding.btnSettings.requestFocus()
     }
 
@@ -116,7 +127,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         handler.post(tickClock)
         handler.post(refreshRunnable)
-        handler.postDelayed(rotateRunnable, (Prefs.rotateSec(this).coerceAtLeast(5) * 1000).toLong())
+        restartSlideTimer()
         updateSlideLabel()
         fetchCurrent()
     }
@@ -133,43 +144,70 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadConfig() {
-        symbols = Prefs.symbols(this)
-        if (symbolIndex >= symbols.size) symbolIndex = 0
+        symbol = Prefs.symbol(this)
         binding.btnPause.text = if (paused) "Продолжить" else "Пауза"
+        binding.symbolText.text = symbolDisplayName(symbol)
+        updateSlideLabel()
     }
 
-    private fun currentSymbol(): String = symbols[symbolIndex % symbols.size]
+    private fun restartSlideTimer() {
+        handler.removeCallbacks(slideRunnable)
+        val sec = Prefs.slideSec(this)
+        if (sec > 0 && slides.size > 1) {
+            handler.postDelayed(slideRunnable, (sec.coerceAtLeast(5) * 1000).toLong())
+        }
+    }
 
     private fun togglePause() {
         paused = !paused
         binding.btnPause.text = if (paused) "Продолжить" else "Пауза"
         updateSlideLabel()
         Toast.makeText(this, if (paused) "Слайд-шоу на паузе" else "Слайд-шоу запущено", Toast.LENGTH_SHORT).show()
+        restartSlideTimer()
     }
 
-    private fun nextSymbol() {
-        if (symbols.isEmpty()) return
-        symbolIndex = (symbolIndex + 1) % symbols.size
-        updateSlideLabel(); fetchCurrent()
+    private fun nextSlide(animate: Boolean) {
+        slideIndex = (slideIndex + 1) % slides.size
+        showSlide(slideIndex, animate)
     }
 
-    private fun prevSymbol() {
-        if (symbols.isEmpty()) return
-        symbolIndex = (symbolIndex - 1 + symbols.size) % symbols.size
-        updateSlideLabel(); fetchCurrent()
+    private fun prevSlide(animate: Boolean) {
+        slideIndex = (slideIndex - 1 + slides.size) % slides.size
+        showSlide(slideIndex, animate)
+    }
+
+    private fun showSlide(index: Int, animate: Boolean) {
+        val res = slides[index]
+        val incoming = if (showingA) binding.bgImageB else binding.bgImageA
+        val outgoing = if (showingA) binding.bgImageA else binding.bgImageB
+        incoming.setImageResource(res)
+        if (animate) {
+            incoming.alpha = 0f
+            incoming.animate().alpha(1f).setDuration(900).start()
+            outgoing.animate().alpha(0f).setDuration(900).start()
+        } else {
+            incoming.alpha = 1f
+            outgoing.alpha = 0f
+        }
+        showingA = !showingA
+        updateSlideLabel()
     }
 
     private fun updateSlideLabel() {
-        val sym = currentSymbol()
-        val total = symbols.size
-        val rot = Prefs.rotateSec(this)
-        val status = if (paused) " [пауза]" else if (rot <= 0 || total <= 1) "" else " (каждые ${rot}с)"
-        binding.slideText.text = "Слайд ${symbolIndex + 1}/$total: ${sym.uppercase()}$status"
+        val sec = Prefs.slideSec(this)
+        val status = when {
+            slides.size <= 1 -> ""
+            paused -> " [пауза]"
+            sec <= 0 -> " [выкл]"
+            else -> " (каждые ${sec}с)"
+        }
+        binding.slideText.text = "Картинка ${slideIndex + 1}/${slides.size}$status"
     }
 
     private fun fetchCurrent(manual: Boolean = false) {
-        val symbol = currentSymbol()
-        val url = "https://www.weekendindex.com/api/quote.php?symbol=$symbol"
+        val sym = Prefs.symbol(this)
+        symbol = sym
+        val url = "https://www.weekendindex.com/api/quote.php?symbol=$sym"
         if (manual) binding.statusText.text = "Обновление..."
         val req = Request.Builder().url(url).header("User-Agent", "NasdaqTVDashboard/1.0").build()
         client.newCall(req).enqueue(object : Callback {
@@ -232,7 +270,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderQuote(q: Quote) {
-        binding.symbolText.text = q.name.ifBlank { q.symbol.uppercase() }
+        binding.symbolText.text = q.name.ifBlank { symbolDisplayName(q.symbol.ifBlank { symbol }) }
         binding.priceText.text = fmtPrice(q.price)
 
         val pct = q.changePct
@@ -283,16 +321,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkAlerts(q: Quote) {
         val p = q.price ?: return
-        val sym = q.symbol.ifBlank { currentSymbol() }
-        val prev = lastPrices[sym]
-        lastPrices[sym] = p
+        val prev = lastPrice
+        lastPrice = p
 
         val above = Prefs.alertAbove(this).trim().toDoubleOrNull()
         val below = Prefs.alertBelow(this).trim().toDoubleOrNull()
         val mode = Prefs.alertMode(this)
-        val st = alertState[sym] ?: Pair(false, false)
-        var aboveState = st.first
-        var belowState = st.second
         val fired = mutableListOf<String>()
 
         if (above != null) {
@@ -315,13 +349,12 @@ class MainActivity : AppCompatActivity() {
             belowState = isBelow
         } else belowState = false
 
-        alertState[sym] = Pair(aboveState, belowState)
-
         if (fired.isNotEmpty()) {
             val msg = fired.joinToString(" | ")
-            showAlertBanner("${q.name.ifBlank { sym }}: $msg")
+            val title = q.name.ifBlank { symbolDisplayName(symbol) }
+            showAlertBanner("$title: $msg")
             playAlertSound()
-            showNotification("Алерт цены: ${q.name.ifBlank { sym }}", msg)
+            showNotification("Алерт цены: $title", msg)
         }
     }
 
@@ -383,15 +416,15 @@ class MainActivity : AppCompatActivity() {
     private fun applyDrift() {
         val px = Prefs.driftPx(this).coerceIn(0, 80)
         if (px == 0) {
-            binding.card.translationX = 0f
-            binding.card.translationY = 0f
+            binding.content.translationX = 0f
+            binding.content.translationY = 0f
             return
         }
         val t = System.currentTimeMillis() / 1000.0
         val x = (sin(t / 45.0) * px).toFloat()
-        val y = (cos(t / 60.0) * px * 0.6).toFloat()
-        binding.card.translationX = x
-        binding.card.translationY = y
+        val y = (cos(t / 70.0) * px * 0.6).toFloat()
+        binding.content.translationX = x
+        binding.content.translationY = y
     }
 
     private fun fmtPrice(v: Double?): String {
@@ -412,10 +445,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun color(id: Int): Int = ContextCompat.getColor(this, id)
 
+    private fun symbolDisplayName(sym: String): String = when (sym.lowercase()) {
+        "nasdaq" -> "Nasdaq 100"
+        "sp500" -> "S&P 500"
+        "gold" -> "Gold"
+        "silver" -> "Silver"
+        "bitcoin" -> "Bitcoin"
+        "ethereum" -> "Ethereum"
+        "wti" -> "WTI Crude Oil"
+        "brent" -> "Brent Crude Oil"
+        "natgas" -> "Natural Gas"
+        "eur-usd" -> "EUR/USD"
+        "gbp-usd" -> "GBP/USD"
+        "usd-jpy" -> "USD/JPY"
+        "aud-usd" -> "AUD/USD"
+        else -> sym.uppercase()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { nextSymbol(); true }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { prevSymbol(); true }
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { nextSlide(true); restartSlideTimer(); true }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { prevSlide(true); restartSlideTimer(); true }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePause(); true }
             KeyEvent.KEYCODE_MENU -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
             else -> super.onKeyDown(keyCode, event)
