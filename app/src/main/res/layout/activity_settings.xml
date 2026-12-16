@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Настройки / Уведомления"
+            android:text="Настройки"
             android:textColor="@color/fg"
             android:textSize="38sp"
             android:textStyle="bold" />
@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Управление: стрелки на пульте для перехода, OK — изменить поле, НАЗАД — вернуться."
+            android:text="Стрелки — переход, OK — изменить, НАЗАД — вернуться."
             android:textColor="@color/muted"
             android:textSize="16sp" />
 
@@ -50,14 +50,6 @@
                 android:hint="nasdaq"
                 android:inputType="text"
                 android:nextFocusDown="@id/inputSlide" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Примеры: nasdaq, sp500, gold, silver, bitcoin, ethereum, eur-usd"
-                android:textColor="#93A6B8"
-                android:textSize="14sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -71,12 +63,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Слайд-шоу и обновление"
+                android:text="Экран"
                 android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="Интервал смены фоновых картинок (секунды, 0 = выкл.)" />
+            <TextView style="@style/Label" android:text="Интервал смены фоновых картинок (сек., 0 = выкл.)" />
             <EditText
                 android:id="@+id/inputSlide"
                 style="@style/Input"
@@ -85,13 +77,37 @@
                 android:nextFocusUp="@id/inputSymbol"
                 android:nextFocusDown="@id/inputRefresh" />
 
-            <TextView style="@style/Label" android:text="Интервал обновления цены (секунды)" />
+            <TextView style="@style/Label" android:text="Обновление цены (сек.)" />
             <EditText
                 android:id="@+id/inputRefresh"
                 style="@style/Input"
                 android:hint="5"
                 android:inputType="number"
                 android:nextFocusUp="@id/inputSlide"
+                android:nextFocusDown="@id/checkGradient" />
+
+            <CheckBox
+                android:id="@+id/checkGradient"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:focusable="true"
+                android:text="Плавный градиент на фоне"
+                android:textColor="@color/fg"
+                android:textSize="20sp"
+                android:nextFocusUp="@id/inputRefresh"
+                android:nextFocusDown="@id/checkChart" />
+
+            <CheckBox
+                android:id="@+id/checkChart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:focusable="true"
+                android:text="Показывать график за 24 часа"
+                android:textColor="@color/fg"
+                android:textSize="20sp"
+                android:nextFocusUp="@id/checkGradient"
                 android:nextFocusDown="@id/inputAbove" />
         </LinearLayout>
 
@@ -117,7 +133,7 @@
                 style="@style/Input"
                 android:hint="например 26500"
                 android:inputType="numberDecimal|numberSigned"
-                android:nextFocusUp="@id/inputRefresh"
+                android:nextFocusUp="@id/checkChart"
                 android:nextFocusDown="@id/inputBelow" />
 
             <TextView style="@style/Label" android:text="Уведомлять, когда цена НИЖЕ уровня (пусто = выкл.)" />
@@ -129,34 +145,25 @@
                 android:nextFocusUp="@id/inputAbove"
                 android:nextFocusDown="@id/inputMode" />
 
-            <TextView style="@style/Label" android:text="Режим: cross (при пробитии) или state (пока цена за уровнем)" />
+            <TextView style="@style/Label" android:text="Режим: cross (при пробое) или state (пока выше/ниже)" />
             <EditText
                 android:id="@+id/inputMode"
                 style="@style/Input"
                 android:hint="cross"
                 android:inputType="text"
                 android:nextFocusUp="@id/inputBelow"
-                android:nextFocusDown="@id/inputDrift" />
-
-            <TextView style="@style/Label" android:text="Анти-выгорание: сдвиг экрана (пиксели, 0 = выкл.)" />
-            <EditText
-                android:id="@+id/inputDrift"
-                style="@style/Input"
-                android:hint="12"
-                android:inputType="number"
-                android:nextFocusUp="@id/inputMode"
                 android:nextFocusDown="@id/checkSound" />
 
             <CheckBox
                 android:id="@+id/checkSound"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="16dp"
                 android:focusable="true"
-                android:text="Звуковой сигнал при уведомлении"
+                android:text="Звуковой сигнал"
                 android:textColor="@color/fg"
                 android:textSize="20sp"
-                android:nextFocusUp="@id/inputDrift"
+                android:nextFocusUp="@id/inputMode"
                 android:nextFocusDown="@id/btnSave" />
         </LinearLayout>
 
@@ -185,13 +192,5 @@
                 android:nextFocusUp="@id/checkSound"
                 android:nextFocusLeft="@id/btnSave" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="Слайд-шоу меняет только фоновые картинки. Символ котировки остаётся один. Данные: weekendindex.com (индикативные)."
-            android:textColor="@color/muted"
-            android:textSize="15sp" />
     </LinearLayout>
 </ScrollView>

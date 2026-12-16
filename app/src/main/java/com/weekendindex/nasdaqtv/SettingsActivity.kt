@@ -19,8 +19,9 @@ class SettingsActivity : AppCompatActivity() {
         b.inputAbove.setText(Prefs.alertAbove(this))
         b.inputBelow.setText(Prefs.alertBelow(this))
         b.inputMode.setText(Prefs.alertMode(this))
-        b.inputDrift.setText(Prefs.driftPx(this).toString())
         b.checkSound.isChecked = Prefs.soundEnabled(this)
+        b.checkGradient.isChecked = Prefs.gradientBg(this)
+        b.checkChart.isChecked = Prefs.showChart(this)
 
         b.btnSave.setOnClickListener {
             Prefs.setSymbol(this, b.inputSymbol.text.toString().ifBlank { "nasdaq" })
@@ -30,14 +31,14 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setAlertBelow(this, b.inputBelow.text.toString().trim())
             val mode = b.inputMode.text.toString().trim().lowercase().ifBlank { "cross" }
             Prefs.setAlertMode(this, if (mode == "state") "state" else "cross")
-            Prefs.setDriftPx(this, b.inputDrift.text.toString().toIntOrNull()?.coerceIn(0, 80) ?: 12)
             Prefs.setSoundEnabled(this, b.checkSound.isChecked)
+            Prefs.setGradientBg(this, b.checkGradient.isChecked)
+            Prefs.setShowChart(this, b.checkChart.isChecked)
             Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }
         b.btnCancel.setOnClickListener { finish() }
 
-        // Удобная навигация на ТВ: ставим фокус на первое поле.
         b.inputSymbol.requestFocus()
     }
 }

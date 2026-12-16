@@ -15,7 +15,7 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("symbol", value.trim().lowercase()).apply()
     }
 
-    // Image slideshow interval (seconds). 0 = off.
+    // Интервал смены фоновых картинок (сек). 0 = выкл.
     fun slideSec(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("slide_sec", 15)
     fun setSlideSec(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("slide_sec", v).apply()
 
@@ -36,4 +36,10 @@ object Prefs {
 
     fun soundEnabled(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("sound_enabled", true)
     fun setSoundEnabled(ctx: Context, v: Boolean) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("sound_enabled", v).apply()
+
+    fun showChart(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("show_chart", true)
+    fun setShowChart(ctx: Context, v: Boolean) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("show_chart", v).apply()
+
+    fun gradientBg(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("gradient_bg", true)
+    fun setGradientBg(ctx: Context, v: Boolean) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("gradient_bg", v).apply()
 }

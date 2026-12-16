@@ -119,8 +119,6 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnPause.setOnClickListener { togglePause() }
-        binding.btnNext.setOnClickListener { nextSlide(animate = true); restartSlideTimer() }
-        binding.btnPrev.setOnClickListener { prevSlide(animate = true); restartSlideTimer() }
         binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true); fetchChart() }
 
         binding.bgImageA.setImageResource(slides[0])
@@ -157,6 +155,8 @@ class MainActivity : AppCompatActivity() {
         symbol = Prefs.symbol(this)
         binding.btnPause.text = if (paused) "Продолжить" else "Пауза слайд-шоу"
         binding.symbolText.text = symbolDisplayName(symbol)
+        binding.gradientOverlay.visibility = if (Prefs.gradientBg(this)) View.VISIBLE else View.GONE
+        binding.chartView.visibility = if (Prefs.showChart(this)) View.VISIBLE else View.GONE
         updateSlideLabel()
     }
 
@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
             sec <= 0 -> " [выкл.]"
             else -> " (каждые ${sec} с)"
         }
-        binding.slideText.text = "Картинка ${slideIndex + 1}/${slides.size}$status"
+        binding.slideText.text = "Фон ${slideIndex + 1}/${slides.size}$status"
     }
 
     private fun fetchCurrent(manual: Boolean = false) {
@@ -253,11 +253,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchChart() {
+        if (!Prefs.showChart(this)) return
         val sym = Prefs.symbol(this)
         val url = "https://www.weekendindex.com/api/candles.php?symbol=$sym"
         val req = Request.Builder().url(url).header("User-Agent", "NasdaqTVDashboard/1.0").build()
         client.newCall(req).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) { /* тихо, график необязателен */ }
+            override fun onFailure(call: Call, e: IOException) { /* график необязателен */ }
             override fun onResponse(call: Call, response: Response) {
                 response.use {
                     if (!it.isSuccessful) return
@@ -272,7 +273,7 @@ class MainActivity : AppCompatActivity() {
                             val t = c.optLong("time", 0L)
                             if (!close.isNaN()) points.add(CandlePoint(t, close))
                         }
-                        runOnUiThread { binding.chartView.setData(points) }
+                        runOnUiThread { if (Prefs.showChart(this@MainActivity)) binding.chartView.setData(points) }
                     } catch (_: Exception) { }
                 }
             }
@@ -338,23 +339,24 @@ class MainActivity : AppCompatActivity() {
             else -> color(R.color.down)
         }
         val scText = when {
-            sc == null -> "— с закрытия"
+            sc == null -> "С закрытия: —"
             else -> {
                 val sign = if (sc > 0) "+" else ""
                 val absPart = if (scAbs != null) " (${if (scAbs > 0) "+" else ""}${fmtPrice(scAbs)})" else ""
-                "$sign${fmt2(sc)}%$absPart с закрытия"
+                "С закрытия: $sign${fmt2(sc)}%$absPart"
             }
         }
         binding.sinceCloseText.text = scText
         binding.sinceCloseText.setTextColor(scColor)
 
-        val scSign = if ((sc ?: 0.0) > 0) "+" else ""
         val pctSign = if ((pct ?: 0.0) > 0) "+" else ""
-        binding.rangeText.text = "За 24 часа: ${if (pct==null) "—" else pctSign + fmt2(pct) + "%"}" +
-            "   •   С закрытия: ${if (sc==null) "—" else scSign + fmt2(sc) + "%"}"
-        binding.rangeText.setTextColor(color(R.color.fg))
+        val pctAbsPart = if (absV != null) " (${if (absV > 0) "+" else ""}${fmtPrice(absV)})" else ""
+        binding.rangeText.text = "За 24 часа: ${if (pct==null) "—" else pctSign + fmt2(pct) + "%" + pctAbsPart}"
+        binding.rangeText.setTextColor(if (pct == null) color(R.color.muted) else changeColor)
 
-        binding.statsText.text = "Макс. за сегодня: ${fmtPrice(q.high24h)}    Мин. за сегодня: ${fmtPrice(q.low24h)}    Цена закрытия: ${fmtPrice(q.prevClose)}"
+        binding.prevCloseValue.text = fmtPrice(q.prevClose)
+        binding.highValue.text = fmtPrice(q.high24h)
+        binding.lowValue.text = fmtPrice(q.low24h)
 
         val mParts = mutableListOf<String>()
         q.stocksOpen?.let { mParts.add("Акции: " + if (it) "открыто" else "закрыто") }
@@ -407,7 +409,7 @@ class MainActivity : AppCompatActivity() {
             val title = q.name.ifBlank { symbolDisplayName(symbol) }
             showAlertBanner("$title: $msg")
             playAlertSound()
-            showNotification("Алерт цены: $title", msg)
+            showNotification("Уведомление: $title", msg)
         }
     }
 
@@ -519,15 +521,15 @@ class MainActivity : AppCompatActivity() {
         return when (keyCode) {
             // Когда фокус на кнопках - даём DPAD двигать фокус.
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                if (currentFocus is android.widget.Button) return super.onKeyDown(keyCode, event)
+                if (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton) return super.onKeyDown(keyCode, event)
                 nextSlide(true); restartSlideTimer(); true
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                if (currentFocus is android.widget.Button) return super.onKeyDown(keyCode, event)
+                if (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton) return super.onKeyDown(keyCode, event)
                 prevSlide(true); restartSlideTimer(); true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (currentFocus !is android.widget.Button) { binding.btnSettings.requestFocus(); return true }
+                if (currentFocus !is android.widget.Button && currentFocus !is android.widget.ImageButton) { binding.btnSettings.requestFocus(); return true }
                 super.onKeyDown(keyCode, event)
             }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { togglePause(); true }
