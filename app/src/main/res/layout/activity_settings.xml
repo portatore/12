@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Settings / Alerts"
+            android:text="Настройки / Уведомления"
             android:textColor="@color/fg"
             android:textSize="38sp"
             android:textStyle="bold" />
@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Use DPAD arrows to move. Press OK to edit a field. Press Back to return."
+            android:text="Управление: стрелки на пульте для перехода, OK — изменить поле, НАЗАД — вернуться."
             android:textColor="@color/muted"
             android:textSize="16sp" />
 
@@ -38,12 +38,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Quote"
+                android:text="Котировка"
                 android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="Symbol (single). Default: nasdaq" />
+            <TextView style="@style/Label" android:text="Символ (один). По умолчанию: nasdaq" />
             <EditText
                 android:id="@+id/inputSymbol"
                 style="@style/Input"
@@ -55,7 +55,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Examples: nasdaq, sp500, gold, silver, bitcoin, ethereum, eur-usd"
+                android:text="Примеры: nasdaq, sp500, gold, silver, bitcoin, ethereum, eur-usd"
                 android:textColor="#93A6B8"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -71,12 +71,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Slideshow and refresh"
+                android:text="Слайд-шоу и обновление"
                 android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="Background image interval (seconds, 0 = off)" />
+            <TextView style="@style/Label" android:text="Интервал смены фоновых картинок (секунды, 0 = выкл.)" />
             <EditText
                 android:id="@+id/inputSlide"
                 style="@style/Input"
@@ -85,7 +85,7 @@
                 android:nextFocusUp="@id/inputSymbol"
                 android:nextFocusDown="@id/inputRefresh" />
 
-            <TextView style="@style/Label" android:text="Price refresh interval (seconds)" />
+            <TextView style="@style/Label" android:text="Интервал обновления цены (секунды)" />
             <EditText
                 android:id="@+id/inputRefresh"
                 style="@style/Input"
@@ -106,30 +106,30 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Price alerts"
+                android:text="Уведомления по цене"
                 android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="Alert when price is ABOVE (empty = off)" />
+            <TextView style="@style/Label" android:text="Уведомлять, когда цена ВЫШЕ уровня (пусто = выкл.)" />
             <EditText
                 android:id="@+id/inputAbove"
                 style="@style/Input"
-                android:hint="e.g. 26500"
+                android:hint="например 26500"
                 android:inputType="numberDecimal|numberSigned"
                 android:nextFocusUp="@id/inputRefresh"
                 android:nextFocusDown="@id/inputBelow" />
 
-            <TextView style="@style/Label" android:text="Alert when price is BELOW (empty = off)" />
+            <TextView style="@style/Label" android:text="Уведомлять, когда цена НИЖЕ уровня (пусто = выкл.)" />
             <EditText
                 android:id="@+id/inputBelow"
                 style="@style/Input"
-                android:hint="e.g. 25500"
+                android:hint="например 25500"
                 android:inputType="numberDecimal|numberSigned"
                 android:nextFocusUp="@id/inputAbove"
                 android:nextFocusDown="@id/inputMode" />
 
-            <TextView style="@style/Label" android:text="Mode: cross (on crossing) or state (while outside level)" />
+            <TextView style="@style/Label" android:text="Режим: cross (при пробитии) или state (пока цена за уровнем)" />
             <EditText
                 android:id="@+id/inputMode"
                 style="@style/Input"
@@ -138,7 +138,7 @@
                 android:nextFocusUp="@id/inputBelow"
                 android:nextFocusDown="@id/inputDrift" />
 
-            <TextView style="@style/Label" android:text="Anti burn-in shift (pixels, 0 = off)" />
+            <TextView style="@style/Label" android:text="Анти-выгорание: сдвиг экрана (пиксели, 0 = выкл.)" />
             <EditText
                 android:id="@+id/inputDrift"
                 style="@style/Input"
@@ -153,7 +153,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:focusable="true"
-                android:text="Sound alert"
+                android:text="Звуковой сигнал при уведомлении"
                 android:textColor="@color/fg"
                 android:textSize="20sp"
                 android:nextFocusUp="@id/inputDrift"
@@ -171,7 +171,7 @@
                 style="@style/TvButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Save"
+                android:text="Сохранить"
                 android:nextFocusUp="@id/checkSound"
                 android:nextFocusRight="@id/btnCancel" />
 
@@ -181,7 +181,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:text="Back"
+                android:text="Назад"
                 android:nextFocusUp="@id/checkSound"
                 android:nextFocusLeft="@id/btnSave" />
         </LinearLayout>
@@ -190,7 +190,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Background slideshow changes images only. The quote symbol stays the same. Data source: weekendindex.com (indicative)."
+            android:text="Слайд-шоу меняет только фоновые картинки. Символ котировки остаётся один. Данные: weekendindex.com (индикативные)."
             android:textColor="@color/muted"
             android:textSize="15sp" />
     </LinearLayout>

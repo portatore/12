@@ -32,12 +32,12 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setAlertMode(this, if (mode == "state") "state" else "cross")
             Prefs.setDriftPx(this, b.inputDrift.text.toString().toIntOrNull()?.coerceIn(0, 80) ?: 12)
             Prefs.setSoundEnabled(this, b.checkSound.isChecked)
-            Toast.makeText(this, "?????????", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }
         b.btnCancel.setOnClickListener { finish() }
 
-        // Make TV navigation obvious: focus first editable field.
+        // Удобная навигация на ТВ: ставим фокус на первое поле.
         b.inputSymbol.requestFocus()
     }
 }

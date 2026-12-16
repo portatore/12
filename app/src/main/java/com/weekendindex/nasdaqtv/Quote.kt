@@ -7,6 +7,7 @@ data class Quote(
     val prevClose: Double?,
     val changeAbs: Double?,
     val changePct: Double?,
+    val sinceCloseAbs: Double?,
     val sinceClosePct: Double?,
     val high24h: Double?,
     val low24h: Double?,

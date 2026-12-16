@@ -54,7 +54,7 @@ class MainActivity : AppCompatActivity() {
     private var belowState = false
     private var tone: ToneGenerator? = null
 
-    // Slideshow of background images (NOT symbols)
+    // Слайд-шоу фоновых картинок (не символов)
     private val slides = intArrayOf(
         R.drawable.bg_slide_1,
         R.drawable.bg_slide_2,
@@ -69,7 +69,7 @@ class MainActivity : AppCompatActivity() {
     private val nyZone = ZoneId.of("America/New_York")
     private val timeFmtMsk = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(mskZone)
     private val dateFmtMsk = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy ' (МСК)'", Locale("ru")).withZone(mskZone)
-    private val timeFmtNy = DateTimeFormatter.ofPattern("EEE, MMM d HH:mm:ss", Locale.US).withZone(nyZone)
+    private val timeFmtNy = DateTimeFormatter.ofPattern("EEE, d MMM HH:mm:ss", Locale("ru")).withZone(nyZone)
 
     private val tickClock = object : Runnable {
         override fun run() {
@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
             binding.clockText.text = timeFmtMsk.format(now)
             val d = dateFmtMsk.format(now)
             binding.dateText.text = d.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() }
-            binding.nyText.text = "New York: " + timeFmtNy.format(now)
+            binding.nyText.text = "Нью-Йорк: " + timeFmtNy.format(now)
             applyDrift()
             handler.postDelayed(this, 1000)
         }
@@ -101,6 +101,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val chartRunnable = object : Runnable {
+        override fun run() {
+            fetchChart()
+            handler.postDelayed(this, 60_000) // график раз в минуту
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -114,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnPause.setOnClickListener { togglePause() }
         binding.btnNext.setOnClickListener { nextSlide(animate = true); restartSlideTimer() }
         binding.btnPrev.setOnClickListener { prevSlide(animate = true); restartSlideTimer() }
-        binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true) }
+        binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true); fetchChart() }
 
         binding.bgImageA.setImageResource(slides[0])
         binding.bgImageB.setImageResource(slides.getOrNull(1) ?: slides[0])
@@ -128,9 +135,11 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         handler.post(tickClock)
         handler.post(refreshRunnable)
+        handler.post(chartRunnable)
         restartSlideTimer()
         updateSlideLabel()
         fetchCurrent()
+        fetchChart()
     }
 
     override fun onPause() {
@@ -146,7 +155,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadConfig() {
         symbol = Prefs.symbol(this)
-        binding.btnPause.text = if (paused) "Продолжить" else "Пауза"
+        binding.btnPause.text = if (paused) "Продолжить" else "Пауза слайд-шоу"
         binding.symbolText.text = symbolDisplayName(symbol)
         updateSlideLabel()
     }
@@ -161,7 +170,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun togglePause() {
         paused = !paused
-        binding.btnPause.text = if (paused) "Продолжить" else "Пауза"
+        binding.btnPause.text = if (paused) "Продолжить" else "Пауза слайд-шоу"
         updateSlideLabel()
         Toast.makeText(this, if (paused) "Слайд-шоу на паузе" else "Слайд-шоу запущено", Toast.LENGTH_SHORT).show()
         restartSlideTimer()
@@ -199,8 +208,8 @@ class MainActivity : AppCompatActivity() {
         val status = when {
             slides.size <= 1 -> ""
             paused -> " [пауза]"
-            sec <= 0 -> " [выкл]"
-            else -> " (каждые ${sec}с)"
+            sec <= 0 -> " [выкл.]"
+            else -> " (каждые ${sec} с)"
         }
         binding.slideText.text = "Картинка ${slideIndex + 1}/${slides.size}$status"
     }
@@ -243,6 +252,33 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun fetchChart() {
+        val sym = Prefs.symbol(this)
+        val url = "https://www.weekendindex.com/api/candles.php?symbol=$sym"
+        val req = Request.Builder().url(url).header("User-Agent", "NasdaqTVDashboard/1.0").build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { /* тихо, график необязателен */ }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    if (!it.isSuccessful) return
+                    val body = it.body?.string().orEmpty()
+                    try {
+                        val o = JSONObject(body)
+                        val arr = o.optJSONArray("candles") ?: return
+                        val points = ArrayList<CandlePoint>(arr.length())
+                        for (i in 0 until arr.length()) {
+                            val c = arr.optJSONObject(i) ?: continue
+                            val close = c.optDouble("close", Double.NaN)
+                            val t = c.optLong("time", 0L)
+                            if (!close.isNaN()) points.add(CandlePoint(t, close))
+                        }
+                        runOnUiThread { binding.chartView.setData(points) }
+                    } catch (_: Exception) { }
+                }
+            }
+        })
+    }
+
     private fun parseQuote(body: String): Quote {
         val o = JSONObject(body)
         if (o.has("error")) throw IllegalStateException(o.optString("error"))
@@ -254,6 +290,7 @@ class MainActivity : AppCompatActivity() {
             prevClose = o.optDoubleNullable("prevClose"),
             changeAbs = o.optDoubleNullable("changeAbs"),
             changePct = o.optDoubleNullable("changePct"),
+            sinceCloseAbs = o.optDoubleNullable("sinceCloseAbs"),
             sinceClosePct = o.optDoubleNullable("sinceClosePct"),
             high24h = o.optDoubleNullable("high24h"),
             low24h = o.optDoubleNullable("low24h"),
@@ -289,29 +326,44 @@ class MainActivity : AppCompatActivity() {
             else -> ""
         }
         binding.changePctText.text = if (pct == null) "—" else "$arrow${fmt2(abs(pct))}%"
-        binding.changeAbsText.text = if (absV == null) "—" else (if (absV > 0) "+" else "") + fmtPrice(absV)
+        binding.changeAbsText.text = if (absV == null) "—" else (if (absV > 0) "+" else "") + fmtPrice(absV) + " за 24ч"
         binding.changePctText.setTextColor(changeColor)
         binding.changeAbsText.setTextColor(changeColor)
 
         val sc = q.sinceClosePct
+        val scAbs = q.sinceCloseAbs
         val scColor = when {
             sc == null -> color(R.color.muted)
             sc >= 0 -> color(R.color.up)
             else -> color(R.color.down)
         }
-        binding.sinceCloseText.text = (if (sc == null) "—" else (if (sc > 0) "+" else "") + fmt2(sc) + "%") + " since close"
+        val scText = when {
+            sc == null -> "— с закрытия"
+            else -> {
+                val sign = if (sc > 0) "+" else ""
+                val absPart = if (scAbs != null) " (${if (scAbs > 0) "+" else ""}${fmtPrice(scAbs)})" else ""
+                "$sign${fmt2(sc)}%$absPart с закрытия"
+            }
+        }
+        binding.sinceCloseText.text = scText
         binding.sinceCloseText.setTextColor(scColor)
 
-        binding.statsText.text = "24h High: ${fmtPrice(q.high24h)}   24h Low: ${fmtPrice(q.low24h)}   Prev close: ${fmtPrice(q.prevClose)}"
+        val scSign = if ((sc ?: 0.0) > 0) "+" else ""
+        val pctSign = if ((pct ?: 0.0) > 0) "+" else ""
+        binding.rangeText.text = "За 24 часа: ${if (pct==null) "—" else pctSign + fmt2(pct) + "%"}" +
+            "   •   С закрытия: ${if (sc==null) "—" else scSign + fmt2(sc) + "%"}"
+        binding.rangeText.setTextColor(color(R.color.fg))
+
+        binding.statsText.text = "Макс. за сегодня: ${fmtPrice(q.high24h)}    Мин. за сегодня: ${fmtPrice(q.low24h)}    Цена закрытия: ${fmtPrice(q.prevClose)}"
 
         val mParts = mutableListOf<String>()
-        q.stocksOpen?.let { mParts.add("Stocks: " + if (it) "open" else "closed") }
-        q.futuresOpen?.let { mParts.add("Futures: " + if (it) "open" else "closed") }
-        q.forexOpen?.let { mParts.add("Forex: " + if (it) "open" else "closed") }
+        q.stocksOpen?.let { mParts.add("Акции: " + if (it) "открыто" else "закрыто") }
+        q.futuresOpen?.let { mParts.add("Фьючерсы: " + if (it) "открыто" else "закрыто") }
+        q.forexOpen?.let { mParts.add("Форекс: " + if (it) "открыто" else "закрыто") }
         binding.marketText.text = if (mParts.isEmpty()) "—" else mParts.joinToString("   •   ")
 
         val nowStr = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(mskZone).format(Instant.now())
-        binding.updatedText.text = "Обновление: $nowStr МСК"
+        binding.updatedText.text = "Обновлено: $nowStr МСК"
         binding.updatedText.setTextColor(color(R.color.up))
         binding.statusText.text = "Связь OK • weekendindex.com"
         binding.statusText.setTextColor(color(R.color.up))
@@ -333,7 +385,7 @@ class MainActivity : AppCompatActivity() {
         if (above != null) {
             val isAbove = p >= above
             if (mode == "cross") {
-                if (prev != null && prev < above && p >= above) fired.add("Пробитие ВВЕРХ: ${fmtPrice(p)} >= ${fmtPrice(above)}")
+                if (prev != null && prev < above && p >= above) fired.add("Пробой вверх: ${fmtPrice(p)} >= ${fmtPrice(above)}")
             } else {
                 if (isAbove && !aboveState) fired.add("Цена выше уровня: ${fmtPrice(p)} >= ${fmtPrice(above)}")
             }
@@ -343,7 +395,7 @@ class MainActivity : AppCompatActivity() {
         if (below != null) {
             val isBelow = p <= below
             if (mode == "cross") {
-                if (prev != null && prev > below && p <= below) fired.add("Пробитие ВНИЗ: ${fmtPrice(p)} <= ${fmtPrice(below)}")
+                if (prev != null && prev > below && p <= below) fired.add("Пробой вниз: ${fmtPrice(p)} <= ${fmtPrice(below)}")
             } else {
                 if (isBelow && !belowState) fired.add("Цена ниже уровня: ${fmtPrice(p)} <= ${fmtPrice(below)}")
             }
@@ -381,8 +433,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Ценовые алерты", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Уведомления о достижении/пробитии уровней цены"
+            val channel = NotificationChannel(CHANNEL_ID, "Ценовые уведомления", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Уведомления о достижении/пробое уровней цены"
             }
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(channel)
@@ -449,13 +501,13 @@ class MainActivity : AppCompatActivity() {
     private fun symbolDisplayName(sym: String): String = when (sym.lowercase()) {
         "nasdaq" -> "Nasdaq 100"
         "sp500" -> "S&P 500"
-        "gold" -> "Gold"
-        "silver" -> "Silver"
-        "bitcoin" -> "Bitcoin"
-        "ethereum" -> "Ethereum"
-        "wti" -> "WTI Crude Oil"
-        "brent" -> "Brent Crude Oil"
-        "natgas" -> "Natural Gas"
+        "gold" -> "Золото"
+        "silver" -> "Серебро"
+        "bitcoin" -> "Биткоин"
+        "ethereum" -> "Эфириум"
+        "wti" -> "Нефть WTI"
+        "brent" -> "Нефть Brent"
+        "natgas" -> "Природный газ"
         "eur-usd" -> "EUR/USD"
         "gbp-usd" -> "GBP/USD"
         "usd-jpy" -> "USD/JPY"
@@ -465,7 +517,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
-            // When focus is on buttons, let D-pad move focus normally.
+            // Когда фокус на кнопках - даём DPAD двигать фокус.
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> {
                 if (currentFocus is android.widget.Button) return super.onKeyDown(keyCode, event)
                 nextSlide(true); restartSlideTimer(); true

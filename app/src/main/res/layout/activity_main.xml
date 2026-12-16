@@ -11,7 +11,7 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:scaleType="centerCrop"
-        android:contentDescription="background"
+        android:contentDescription="Фоновое изображение"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -23,7 +23,21 @@
         android:layout_height="0dp"
         android:alpha="0"
         android:scaleType="centerCrop"
-        android:contentDescription="background"
+        android:contentDescription="Фоновое изображение"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <com.weekendindex.nasdaqtv.ChartView
+        android:id="@+id/chartView"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:alpha="0.28"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginTop="120dp"
+        android:layout_marginBottom="120dp"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -80,7 +94,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Date (MSK)"
+                    android:text="Дата (МСК)"
                     android:textColor="@color/muted"
                     android:textSize="20sp" />
 
@@ -89,7 +103,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="New York: --"
+                    android:text="Нью-Йорк: --"
                     android:textColor="#9FC2E6"
                     android:textSize="16sp" />
             </LinearLayout>
@@ -104,7 +118,7 @@
                     android:id="@+id/statusText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Connecting..."
+                    android:text="Подключение..."
                     android:textColor="@color/warn"
                     android:textSize="18sp" />
 
@@ -113,7 +127,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Updated: --"
+                    android:text="Обновлено: --"
                     android:textColor="@color/muted"
                     android:textSize="16sp" />
 
@@ -122,7 +136,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Image 1/1"
+                    android:text="Картинка 1/1"
                     android:textColor="@color/muted"
                     android:textSize="16sp" />
             </LinearLayout>
@@ -215,19 +229,31 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="22dp"
-                    android:text="-- since close"
+                    android:text="-- с закрытия"
                     android:textColor="@color/muted"
                     android:textSize="22sp" />
             </LinearLayout>
 
             <TextView
+                android:id="@+id/rangeText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="За 24ч: --   •   С закрытия: --"
+                android:textColor="#D7E5F2"
+                android:textSize="22sp"
+                android:maxLines="2"
+                android:lineSpacingExtra="4dp"
+                android:includeFontPadding="false" />
+
+            <TextView
                 android:id="@+id/statsText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="10dp"
                 android:layout_marginBottom="8dp"
-                android:text="24h High: --    24h Low: --    Prev close: --"
-                android:textColor="#D2DCE6"
+                android:text="Макс. сегодня: --    Мин. сегодня: --    Закрытие: --"
+                android:textColor="#C7D3DF"
                 android:textSize="20sp"
                 android:maxLines="2"
                 android:lineSpacingExtra="4dp"
@@ -240,7 +266,7 @@
                 android:layout_marginTop="10dp"
                 android:background="#55A86A1A"
                 android:padding="14dp"
-                android:text="ALERT"
+                android:text="АЛЕРТ"
                 android:textColor="#FFE7A8"
                 android:textSize="22sp"
                 android:textStyle="bold"
@@ -255,7 +281,7 @@
                 android:id="@+id/hintText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Remote: DOWN = buttons   OK = open   LEFT/RIGHT = change image   MENU = settings"
+                android:text="Пульт: ВНИЗ — кнопки • OK — открыть • ВЛЕВО/ВПРАВО — картинка • МЕНЮ — настройки • PLAY/PAUSE — пауза"
                 android:textColor="#98A9B8"
                 android:textSize="15sp" />
         </LinearLayout>
@@ -272,7 +298,7 @@
                 style="@style/TvButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Settings / Alerts"
+                android:text="Настройки / Уведомления"
                 android:nextFocusRight="@id/btnPause"
                 android:nextFocusUp="@id/btnSettings"
                 android:nextFocusDown="@id/btnSettings" />
@@ -283,7 +309,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="Pause slideshow"
+                android:text="Пауза слайд-шоу"
                 android:nextFocusLeft="@id/btnSettings"
                 android:nextFocusRight="@id/btnPrev"
                 android:nextFocusUp="@id/btnPause"
@@ -295,7 +321,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="Prev image"
+                android:text="Пред. картинка"
                 android:nextFocusLeft="@id/btnPause"
                 android:nextFocusRight="@id/btnNext"
                 android:nextFocusUp="@id/btnPrev"
@@ -307,7 +333,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="Next image"
+                android:text="След. картинка"
                 android:nextFocusLeft="@id/btnPrev"
                 android:nextFocusRight="@id/btnRefresh"
                 android:nextFocusUp="@id/btnNext"
@@ -319,7 +345,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="Refresh"
+                android:text="Обновить"
                 android:nextFocusLeft="@id/btnNext"
                 android:nextFocusUp="@id/btnRefresh"
                 android:nextFocusDown="@id/btnRefresh" />
