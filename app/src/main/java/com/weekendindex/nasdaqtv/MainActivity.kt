@@ -101,13 +101,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val chartRunnable = object : Runnable {
-        override fun run() {
-            fetchChart()
-            handler.postDelayed(this, 60_000) // график раз в минуту
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -119,7 +112,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnPause.setOnClickListener { togglePause() }
-        binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true); fetchChart() }
+        binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true) }
 
         binding.bgImageA.setImageResource(slides[0])
         binding.bgImageB.setImageResource(slides.getOrNull(1) ?: slides[0])
@@ -133,11 +126,9 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         handler.post(tickClock)
         handler.post(refreshRunnable)
-        handler.post(chartRunnable)
         restartSlideTimer()
         updateSlideLabel()
         fetchCurrent()
-        fetchChart()
     }
 
     override fun onPause() {
@@ -153,10 +144,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadConfig() {
         symbol = Prefs.symbol(this)
-        binding.btnPause.text = if (paused) "Продолжить" else "Пауза слайд-шоу"
+        binding.btnPause.text = if (paused) "Продолжить" else "Пауза фона"
         binding.symbolText.text = symbolDisplayName(symbol)
         binding.gradientOverlay.visibility = if (Prefs.gradientBg(this)) View.VISIBLE else View.GONE
-        binding.chartView.visibility = if (Prefs.showChart(this)) View.VISIBLE else View.GONE
         updateSlideLabel()
     }
 
@@ -170,9 +160,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun togglePause() {
         paused = !paused
-        binding.btnPause.text = if (paused) "Продолжить" else "Пауза слайд-шоу"
+        binding.btnPause.text = if (paused) "Продолжить" else "Пауза фона"
         updateSlideLabel()
-        Toast.makeText(this, if (paused) "Слайд-шоу на паузе" else "Слайд-шоу запущено", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, if (paused) "Смена фона на паузе" else "Смена фона включена", Toast.LENGTH_SHORT).show()
         restartSlideTimer()
     }
 
@@ -252,34 +242,6 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun fetchChart() {
-        if (!Prefs.showChart(this)) return
-        val sym = Prefs.symbol(this)
-        val url = "https://www.weekendindex.com/api/candles.php?symbol=$sym"
-        val req = Request.Builder().url(url).header("User-Agent", "NasdaqTVDashboard/1.0").build()
-        client.newCall(req).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) { /* график необязателен */ }
-            override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    if (!it.isSuccessful) return
-                    val body = it.body?.string().orEmpty()
-                    try {
-                        val o = JSONObject(body)
-                        val arr = o.optJSONArray("candles") ?: return
-                        val points = ArrayList<CandlePoint>(arr.length())
-                        for (i in 0 until arr.length()) {
-                            val c = arr.optJSONObject(i) ?: continue
-                            val close = c.optDouble("close", Double.NaN)
-                            val t = c.optLong("time", 0L)
-                            if (!close.isNaN()) points.add(CandlePoint(t, close))
-                        }
-                        runOnUiThread { if (Prefs.showChart(this@MainActivity)) binding.chartView.setData(points) }
-                    } catch (_: Exception) { }
-                }
-            }
-        })
-    }
-
     private fun parseQuote(body: String): Quote {
         val o = JSONObject(body)
         if (o.has("error")) throw IllegalStateException(o.optString("error"))
@@ -314,45 +276,29 @@ class MainActivity : AppCompatActivity() {
 
         val pct = q.changePct
         val absV = q.changeAbs
-        val up = (pct ?: 0.0) >= 0.0
-        val changeColor = when {
-            pct == null -> color(R.color.muted)
-            up -> color(R.color.up)
-            else -> color(R.color.down)
-        }
-        val arrow = when {
-            pct == null -> ""
-            pct > 0 -> "▲ "
-            pct < 0 -> "▼ "
-            else -> ""
-        }
-        binding.changePctText.text = if (pct == null) "—" else "$arrow${fmt2(abs(pct))}%"
-        binding.changeAbsText.text = if (absV == null) "—" else (if (absV > 0) "+" else "") + fmtPrice(absV) + " за 24ч"
-        binding.changePctText.setTextColor(changeColor)
-        binding.changeAbsText.setTextColor(changeColor)
-
         val sc = q.sinceClosePct
         val scAbs = q.sinceCloseAbs
-        val scColor = when {
-            sc == null -> color(R.color.muted)
-            sc >= 0 -> color(R.color.up)
+
+        val changeColor = when {
+            pct == null -> color(R.color.muted)
+            (pct ?: 0.0) >= 0.0 -> color(R.color.up)
             else -> color(R.color.down)
         }
-        val scText = when {
-            sc == null -> "С закрытия: —"
-            else -> {
-                val sign = if (sc > 0) "+" else ""
-                val absPart = if (scAbs != null) " (${if (scAbs > 0) "+" else ""}${fmtPrice(scAbs)})" else ""
-                "С закрытия: $sign${fmt2(sc)}%$absPart"
-            }
+        val scColor = when {
+            sc == null -> color(R.color.muted)
+            (sc ?: 0.0) >= 0.0 -> color(R.color.up)
+            else -> color(R.color.down)
         }
-        binding.sinceCloseText.text = scText
-        binding.sinceCloseText.setTextColor(scColor)
 
-        val pctSign = if ((pct ?: 0.0) > 0) "+" else ""
-        val pctAbsPart = if (absV != null) " (${if (absV > 0) "+" else ""}${fmtPrice(absV)})" else ""
-        binding.rangeText.text = "За 24 часа: ${if (pct==null) "—" else pctSign + fmt2(pct) + "%" + pctAbsPart}"
-        binding.rangeText.setTextColor(if (pct == null) color(R.color.muted) else changeColor)
+        binding.change24Value.text = if (pct == null) "—" else (if (pct > 0) "+" else "") + fmt2(pct) + "%"
+        binding.change24Value.setTextColor(changeColor)
+        binding.change24Sub.text = if (absV == null) "Нет данных" else ((if (absV > 0) "+" else "") + fmtPrice(absV) + " пт")
+        binding.change24Sub.setTextColor(changeColor)
+
+        binding.sinceCloseValue.text = if (sc == null) "—" else (if (sc > 0) "+" else "") + fmt2(sc) + "%"
+        binding.sinceCloseValue.setTextColor(scColor)
+        binding.sinceCloseSub.text = if (scAbs == null) "Нет данных" else ((if (scAbs > 0) "+" else "") + fmtPrice(scAbs) + " пт")
+        binding.sinceCloseSub.setTextColor(scColor)
 
         binding.prevCloseValue.text = fmtPrice(q.prevClose)
         binding.highValue.text = fmtPrice(q.high24h)
@@ -363,6 +309,10 @@ class MainActivity : AppCompatActivity() {
         q.futuresOpen?.let { mParts.add("Фьючерсы: " + if (it) "открыто" else "закрыто") }
         q.forexOpen?.let { mParts.add("Форекс: " + if (it) "открыто" else "закрыто") }
         binding.marketText.text = if (mParts.isEmpty()) "—" else mParts.joinToString("   •   ")
+        binding.marketStatusValue.text = when {
+            mParts.isEmpty() -> "—"
+            else -> mParts.joinToString("\n")
+        }
 
         val nowStr = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(mskZone).format(Instant.now())
         binding.updatedText.text = "Обновлено: $nowStr МСК"

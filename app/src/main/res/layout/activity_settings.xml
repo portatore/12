@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Стрелки — переход, OK — изменить, НАЗАД — вернуться."
+            android:text="Стрелки — переход, OK — выбрать/изменить, НАЗАД — вернуться."
             android:textColor="@color/muted"
             android:textSize="16sp" />
 
@@ -68,7 +68,7 @@
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="Интервал смены фоновых картинок (сек., 0 = выкл.)" />
+            <TextView style="@style/Label" android:text="Интервал смены фоновых картинок (сек., 0 = выключено)" />
             <EditText
                 android:id="@+id/inputSlide"
                 style="@style/Input"
@@ -96,18 +96,6 @@
                 android:textColor="@color/fg"
                 android:textSize="20sp"
                 android:nextFocusUp="@id/inputRefresh"
-                android:nextFocusDown="@id/checkChart" />
-
-            <CheckBox
-                android:id="@+id/checkChart"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:focusable="true"
-                android:text="Показывать график за 24 часа"
-                android:textColor="@color/fg"
-                android:textSize="20sp"
-                android:nextFocusUp="@id/checkGradient"
                 android:nextFocusDown="@id/inputAbove" />
         </LinearLayout>
 
@@ -133,7 +121,7 @@
                 style="@style/Input"
                 android:hint="например 26500"
                 android:inputType="numberDecimal|numberSigned"
-                android:nextFocusUp="@id/checkChart"
+                android:nextFocusUp="@id/checkGradient"
                 android:nextFocusDown="@id/inputBelow" />
 
             <TextView style="@style/Label" android:text="Уведомлять, когда цена НИЖЕ уровня (пусто = выкл.)" />

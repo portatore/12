@@ -21,7 +21,6 @@ class SettingsActivity : AppCompatActivity() {
         b.inputMode.setText(Prefs.alertMode(this))
         b.checkSound.isChecked = Prefs.soundEnabled(this)
         b.checkGradient.isChecked = Prefs.gradientBg(this)
-        b.checkChart.isChecked = Prefs.showChart(this)
 
         b.btnSave.setOnClickListener {
             Prefs.setSymbol(this, b.inputSymbol.text.toString().ifBlank { "nasdaq" })
@@ -33,7 +32,6 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setAlertMode(this, if (mode == "state") "state" else "cross")
             Prefs.setSoundEnabled(this, b.checkSound.isChecked)
             Prefs.setGradientBg(this, b.checkGradient.isChecked)
-            Prefs.setShowChart(this, b.checkChart.isChecked)
             Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }
