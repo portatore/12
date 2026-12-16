@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="?????????"
+            android:text="Settings / Alerts"
             android:textColor="@color/fg"
             android:textSize="38sp"
             android:textStyle="bold" />
@@ -22,8 +22,8 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="??????????: ??????? ?????? ??? ?????????, OK ??? ??????/?????"
+            android:layout_marginTop="8dp"
+            android:text="Use DPAD arrows to move. Press OK to edit a field. Press Back to return."
             android:textColor="@color/muted"
             android:textSize="16sp" />
 
@@ -38,12 +38,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="?????????"
-                android:textColor="#E8F1FA"
+                android:text="Quote"
+                android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="?????? (????). ?? ????????? nasdaq" />
+            <TextView style="@style/Label" android:text="Symbol (single). Default: nasdaq" />
             <EditText
                 android:id="@+id/inputSymbol"
                 style="@style/Input"
@@ -55,7 +55,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="?????????: nasdaq, sp500, gold, silver, bitcoin, ethereum, wti, brent, natgas, eur-usd, gbp-usd, usd-jpy, aud-usd"
+                android:text="Examples: nasdaq, sp500, gold, silver, bitcoin, ethereum, eur-usd"
                 android:textColor="#93A6B8"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -71,12 +71,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="?????-??? ? ??????????"
-                android:textColor="#E8F1FA"
+                android:text="Slideshow and refresh"
+                android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="???????? ????? ??????? ???????? (???, 0 = ?????????)" />
+            <TextView style="@style/Label" android:text="Background image interval (seconds, 0 = off)" />
             <EditText
                 android:id="@+id/inputSlide"
                 style="@style/Input"
@@ -85,7 +85,7 @@
                 android:nextFocusUp="@id/inputSymbol"
                 android:nextFocusDown="@id/inputRefresh" />
 
-            <TextView style="@style/Label" android:text="?????????? ???? (???)" />
+            <TextView style="@style/Label" android:text="Price refresh interval (seconds)" />
             <EditText
                 android:id="@+id/inputRefresh"
                 style="@style/Input"
@@ -106,30 +106,30 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="??????????? / ?????? ?? ????"
-                android:textColor="#E8F1FA"
+                android:text="Price alerts"
+                android:textColor="#EDF4FB"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView style="@style/Label" android:text="???? ???? ?????? (????? = ?????????)" />
+            <TextView style="@style/Label" android:text="Alert when price is ABOVE (empty = off)" />
             <EditText
                 android:id="@+id/inputAbove"
                 style="@style/Input"
-                android:hint="???????? 26500"
+                android:hint="e.g. 26500"
                 android:inputType="numberDecimal|numberSigned"
                 android:nextFocusUp="@id/inputRefresh"
                 android:nextFocusDown="@id/inputBelow" />
 
-            <TextView style="@style/Label" android:text="???? ???? ?????? (????? = ?????????)" />
+            <TextView style="@style/Label" android:text="Alert when price is BELOW (empty = off)" />
             <EditText
                 android:id="@+id/inputBelow"
                 style="@style/Input"
-                android:hint="???????? 25500"
+                android:hint="e.g. 25500"
                 android:inputType="numberDecimal|numberSigned"
                 android:nextFocusUp="@id/inputAbove"
                 android:nextFocusDown="@id/inputMode" />
 
-            <TextView style="@style/Label" android:text="?????: cross (????????) ??? state (???? ?? ???????)" />
+            <TextView style="@style/Label" android:text="Mode: cross (on crossing) or state (while outside level)" />
             <EditText
                 android:id="@+id/inputMode"
                 style="@style/Input"
@@ -138,7 +138,7 @@
                 android:nextFocusUp="@id/inputBelow"
                 android:nextFocusDown="@id/inputDrift" />
 
-            <TextView style="@style/Label" android:text="????-?????????: ????? (???????, 0 = ????)" />
+            <TextView style="@style/Label" android:text="Anti burn-in shift (pixels, 0 = off)" />
             <EditText
                 android:id="@+id/inputDrift"
                 style="@style/Input"
@@ -153,7 +153,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:focusable="true"
-                android:text="???????? ?????? ??? ??????"
+                android:text="Sound alert"
                 android:textColor="@color/fg"
                 android:textSize="20sp"
                 android:nextFocusUp="@id/inputDrift"
@@ -171,7 +171,7 @@
                 style="@style/TvButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="?????????"
+                android:text="Save"
                 android:nextFocusUp="@id/checkSound"
                 android:nextFocusRight="@id/btnCancel" />
 
@@ -181,7 +181,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:text="?????"
+                android:text="Back"
                 android:nextFocusUp="@id/checkSound"
                 android:nextFocusLeft="@id/btnSave" />
         </LinearLayout>
@@ -190,7 +190,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="?????-??? ?????? ?????? ??????? ????????. ?????? ???????? ????. ??????: weekendindex.com (????????????, ?? ????????)."
+            android:text="Background slideshow changes images only. The quote symbol stays the same. Data source: weekendindex.com (indicative)."
             android:textColor="@color/muted"
             android:textSize="15sp" />
     </LinearLayout>
