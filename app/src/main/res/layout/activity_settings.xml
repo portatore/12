@@ -96,6 +96,30 @@
                 android:textColor="@color/fg"
                 android:textSize="20sp"
                 android:nextFocusUp="@id/inputRefresh"
+                android:nextFocusDown="@id/checkPriceOnly" />
+
+            <CheckBox
+                android:id="@+id/checkPriceOnly"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:focusable="true"
+                android:text="Режим «только цена» (крупная цена и часы)"
+                android:textColor="@color/fg"
+                android:textSize="20sp"
+                android:nextFocusUp="@id/checkGradient"
+                android:nextFocusDown="@id/checkNightDim" />
+
+            <CheckBox
+                android:id="@+id/checkNightDim"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:focusable="true"
+                android:text="Приглушать экран ночью (23:00–07:00)"
+                android:textColor="@color/fg"
+                android:textSize="20sp"
+                android:nextFocusUp="@id/checkPriceOnly"
                 android:nextFocusDown="@id/inputAbove" />
         </LinearLayout>
 
@@ -121,7 +145,7 @@
                 style="@style/Input"
                 android:hint="например 26500"
                 android:inputType="numberDecimal|numberSigned"
-                android:nextFocusUp="@id/checkGradient"
+                android:nextFocusUp="@id/checkNightDim"
                 android:nextFocusDown="@id/inputBelow" />
 
             <TextView style="@style/Label" android:text="Уведомлять, когда цена НИЖЕ уровня (пусто = выкл.)" />
@@ -140,6 +164,36 @@
                 android:hint="cross"
                 android:inputType="text"
                 android:nextFocusUp="@id/inputBelow"
+                android:nextFocusDown="@id/checkBreakout" />
+
+            <CheckBox
+                android:id="@+id/checkBreakout"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:focusable="true"
+                android:text="Уведомлять о пробое 24ч максимума/минимума"
+                android:textColor="@color/fg"
+                android:textSize="20sp"
+                android:nextFocusUp="@id/inputMode"
+                android:nextFocusDown="@id/inputImpulsePct" />
+
+            <TextView style="@style/Label" android:text="Импульс: уведомлять при изменении цены на (%) за период (мин.). 0 = выкл." />
+            <EditText
+                android:id="@+id/inputImpulsePct"
+                style="@style/Input"
+                android:hint="например 1.5 (0 = выкл.)"
+                android:inputType="numberDecimal"
+                android:nextFocusUp="@id/checkBreakout"
+                android:nextFocusDown="@id/inputImpulseMin" />
+
+            <TextView style="@style/Label" android:text="Период для импульса (мин.)" />
+            <EditText
+                android:id="@+id/inputImpulseMin"
+                style="@style/Input"
+                android:hint="15"
+                android:inputType="number"
+                android:nextFocusUp="@id/inputImpulsePct"
                 android:nextFocusDown="@id/checkSound" />
 
             <CheckBox
@@ -151,7 +205,17 @@
                 android:text="Звуковой сигнал"
                 android:textColor="@color/fg"
                 android:textSize="20sp"
-                android:nextFocusUp="@id/inputMode"
+                android:nextFocusUp="@id/inputImpulseMin"
+                android:nextFocusDown="@id/btnTest" />
+
+            <Button
+                android:id="@+id/btnTest"
+                style="@style/TvButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Проверить уведомление"
+                android:nextFocusUp="@id/checkSound"
                 android:nextFocusDown="@id/btnSave" />
         </LinearLayout>
 
@@ -167,7 +231,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Сохранить"
-                android:nextFocusUp="@id/checkSound"
+                android:nextFocusUp="@id/btnTest"
                 android:nextFocusRight="@id/btnCancel" />
 
             <Button
@@ -177,7 +241,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:text="Назад"
-                android:nextFocusUp="@id/checkSound"
+                android:nextFocusUp="@id/btnTest"
                 android:nextFocusLeft="@id/btnSave" />
         </LinearLayout>
     </LinearLayout>

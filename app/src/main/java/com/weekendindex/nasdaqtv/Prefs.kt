@@ -5,41 +5,65 @@ import android.content.Context
 object Prefs {
     private const val FILE = "nasdaq_tv_prefs"
 
+    private fun sp(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
     fun symbol(ctx: Context): String {
-        val raw = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getString("symbol", "nasdaq") ?: "nasdaq"
+        val raw = sp(ctx).getString("symbol", "nasdaq") ?: "nasdaq"
         val s = raw.trim().lowercase()
         return if (s.isEmpty()) "nasdaq" else s
     }
     fun setSymbol(ctx: Context, value: String) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("symbol", value.trim().lowercase()).apply()
+        sp(ctx).edit().putString("symbol", value.trim().lowercase()).apply()
     }
 
     // Интервал смены фоновых картинок (сек). 0 = выкл.
-    fun slideSec(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("slide_sec", 15)
-    fun setSlideSec(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("slide_sec", v).apply()
+    fun slideSec(ctx: Context): Int = sp(ctx).getInt("slide_sec", 15)
+    fun setSlideSec(ctx: Context, v: Int) = sp(ctx).edit().putInt("slide_sec", v).apply()
 
-    fun refreshSec(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("refresh_sec", 5)
-    fun setRefreshSec(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("refresh_sec", v).apply()
+    fun refreshSec(ctx: Context): Int = sp(ctx).getInt("refresh_sec", 5)
+    fun setRefreshSec(ctx: Context, v: Int) = sp(ctx).edit().putInt("refresh_sec", v).apply()
 
-    fun alertAbove(ctx: Context): String = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("alert_above", "") ?: ""
-    fun setAlertAbove(ctx: Context, v: String) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("alert_above", v).apply()
+    fun alertAbove(ctx: Context): String = sp(ctx).getString("alert_above", "") ?: ""
+    fun setAlertAbove(ctx: Context, v: String) = sp(ctx).edit().putString("alert_above", v).apply()
 
-    fun alertBelow(ctx: Context): String = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("alert_below", "") ?: ""
-    fun setAlertBelow(ctx: Context, v: String) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("alert_below", v).apply()
+    fun alertBelow(ctx: Context): String = sp(ctx).getString("alert_below", "") ?: ""
+    fun setAlertBelow(ctx: Context, v: String) = sp(ctx).edit().putString("alert_below", v).apply()
 
-    fun alertMode(ctx: Context): String = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("alert_mode", "cross") ?: "cross" // cross|state
-    fun setAlertMode(ctx: Context, v: String) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("alert_mode", v).apply()
+    fun alertMode(ctx: Context): String = sp(ctx).getString("alert_mode", "cross") ?: "cross" // cross|state
+    fun setAlertMode(ctx: Context, v: String) = sp(ctx).edit().putString("alert_mode", v).apply()
 
-    fun driftPx(ctx: Context): Int = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("drift_px", 12)
-    fun setDriftPx(ctx: Context, v: Int) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("drift_px", v).apply()
+    fun driftPx(ctx: Context): Int = sp(ctx).getInt("drift_px", 12)
+    fun setDriftPx(ctx: Context, v: Int) = sp(ctx).edit().putInt("drift_px", v).apply()
 
-    fun soundEnabled(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("sound_enabled", true)
-    fun setSoundEnabled(ctx: Context, v: Boolean) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("sound_enabled", v).apply()
+    fun soundEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("sound_enabled", true)
+    fun setSoundEnabled(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sound_enabled", v).apply()
 
-    fun showChart(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("show_chart", true)
-    fun setShowChart(ctx: Context, v: Boolean) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("show_chart", v).apply()
+    fun gradientBg(ctx: Context): Boolean = sp(ctx).getBoolean("gradient_bg", true)
+    fun setGradientBg(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("gradient_bg", v).apply()
 
-    fun gradientBg(ctx: Context): Boolean = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("gradient_bg", true)
-    fun setGradientBg(ctx: Context, v: Boolean) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("gradient_bg", v).apply()
+    // Режим «только цена»: крупная цена и часы.
+    fun priceOnly(ctx: Context): Boolean = sp(ctx).getBoolean("price_only", false)
+    fun setPriceOnly(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("price_only", v).apply()
+
+    // Ночное приглушение экрана (23:00-07:00 МСК).
+    fun nightDim(ctx: Context): Boolean = sp(ctx).getBoolean("night_dim", false)
+    fun setNightDim(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("night_dim", v).apply()
+
+    // Уведомление о пробое 24ч максимума/минимума.
+    fun breakoutAlert(ctx: Context): Boolean = sp(ctx).getBoolean("breakout_alert", false)
+    fun setBreakoutAlert(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("breakout_alert", v).apply()
+
+    // Импульс: изменение цены на X% за N минут (X = 0 -> выкл).
+    fun impulsePct(ctx: Context): Double {
+        val raw = sp(ctx).getString("impulse_pct", "0") ?: "0"
+        return raw.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
+    }
+    fun setImpulsePct(ctx: Context, v: Double) = sp(ctx).edit().putString("impulse_pct", v.toString()).apply()
+
+    fun impulseMin(ctx: Context): Int = sp(ctx).getInt("impulse_min", 15).coerceIn(1, 240)
+    fun setImpulseMin(ctx: Context, v: Int) = sp(ctx).edit().putInt("impulse_min", v).apply()
+
+    // Кэш последней котировки (JSON ответа API) для оффлайн-режима.
+    fun lastQuote(ctx: Context): String = sp(ctx).getString("last_quote", "") ?: ""
+    fun setLastQuote(ctx: Context, v: String) = sp(ctx).edit().putString("last_quote", v).apply()
 }

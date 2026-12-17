@@ -11,13 +11,26 @@ android {
         applicationId = "com.weekendindex.nasdaqtv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    // Стабильная подпись: обновления ставятся поверх старой версии,
+    // настройки и уведомления сохраняются.
+    signingConfigs {
+        create("stable") {
+            storeFile = file("../nasdaqtv.p12")
+            storeType = "PKCS12"
+            storePassword = "nasdaqtv"
+            keyAlias = "nasdaqtv"
+            keyPassword = "nasdaqtv"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("stable")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -25,6 +38,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("stable")
         }
     }
 

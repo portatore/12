@@ -49,6 +49,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
+    <!-- ===================== ОСНОВНОЙ РЕЖИМ ===================== -->
     <LinearLayout
         android:id="@+id/content"
         android:layout_width="0dp"
@@ -79,6 +80,7 @@
                 android:textSize="32sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.02"
+                android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false" />
 
             <LinearLayout
@@ -106,6 +108,7 @@
                     android:text="Нью-Йорк: --"
                     android:textColor="#7FA6CC"
                     android:textSize="12sp"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1"
                     android:ellipsize="end" />
             </LinearLayout>
@@ -116,23 +119,49 @@
                 android:orientation="vertical"
                 android:gravity="end">
 
-                <TextView
-                    android:id="@+id/statusText"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Подключение..."
-                    android:textColor="@color/warn"
-                    android:textSize="13sp"
-                    android:maxLines="1" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <View
+                        android:id="@+id/liveDot"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/live_dot" />
+
+                    <TextView
+                        android:id="@+id/statusText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Подключение..."
+                        android:textColor="@color/warn"
+                        android:textSize="13sp"
+                        android:maxLines="1" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/updatedText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Обновлено: --"
+                    android:text="Котировка: --"
                     android:textColor="@color/muted"
                     android:textSize="12sp"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1" />
+
+                <TextView
+                    android:id="@+id/sessionText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text=""
+                    android:textColor="#9FB2C4"
+                    android:textSize="12sp"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1" />
             </LinearLayout>
         </LinearLayout>
@@ -153,13 +182,17 @@
 
             <!-- Левая карточка: текущая котировка -->
             <LinearLayout
+                android:id="@+id/heroCard"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginEnd="12dp"
                 android:background="@drawable/hero_card_bg"
                 android:orientation="vertical"
-                android:padding="20dp">
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="18dp">
 
                 <TextView
                     android:id="@+id/symbolText"
@@ -176,23 +209,25 @@
                 <TextView
                     android:id="@+id/priceText"
                     android:layout_width="match_parent"
-                    android:layout_height="68dp"
+                    android:layout_height="64dp"
                     android:layout_marginTop="6dp"
                     android:gravity="center_vertical"
                     android:text="--"
                     android:textColor="@color/fg"
                     android:textStyle="bold"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1"
                     android:includeFontPadding="false"
                     app:autoSizeTextType="uniform"
-                    app:autoSizeMinTextSize="32sp"
-                    app:autoSizeMaxTextSize="56sp"
+                    app:autoSizeMinTextSize="30sp"
+                    app:autoSizeMaxTextSize="54sp"
                     app:autoSizeStepGranularity="2sp" />
 
+                <!-- Изменение за 24 часа: плашка + пункты -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
 
@@ -207,8 +242,9 @@
                         android:paddingBottom="4dp"
                         android:text="--"
                         android:textColor="@color/muted"
-                        android:textSize="22sp"
+                        android:textSize="21sp"
                         android:textStyle="bold"
+                        android:fontFeatureSettings="tnum"
                         android:includeFontPadding="false" />
 
                     <TextView
@@ -221,20 +257,64 @@
                         android:textColor="@color/muted"
                         android:textSize="17sp"
                         android:textStyle="bold"
+                        android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:ellipsize="end" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/sinceCloseText"
+                <!-- С закрытия: такая же плашка + пункты -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="С закрытия: --"
-                    android:textColor="@color/muted"
-                    android:textSize="16sp"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/sinceClosePill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/pill_bg"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:text="С закрытия --"
+                        android:textColor="@color/muted"
+                        android:textSize="21sp"
+                        android:textStyle="bold"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+                        android:maxLines="1" />
+
+                    <TextView
+                        android:id="@+id/sinceCloseAbsText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp"
+                        android:text="--"
+                        android:textColor="@color/muted"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:fontFeatureSettings="tnum"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+
+                <!-- Импульс за 1ч/4ч (из candles API) -->
+                <TextView
+                    android:id="@+id/momentumText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text=""
+                    android:textColor="#C7D6E4"
+                    android:textSize="14sp"
+                    android:fontFeatureSettings="tnum"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:ellipsize="end"
+                    android:visibility="gone" />
 
                 <Space
                     android:layout_width="match_parent"
@@ -244,18 +324,36 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="10dp"
                     android:background="#22FFFFFF" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ДИАПАЗОН ЗА 24 ЧАСА"
-                    android:textColor="#93A6B8"
-                    android:textSize="12sp"
-                    android:textAllCaps="true"
-                    android:letterSpacing="0.04"
-                    android:includeFontPadding="false" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="ДИАПАЗОН ЗА 24 ЧАСА"
+                        android:textColor="#93A6B8"
+                        android:textSize="12sp"
+                        android:textAllCaps="true"
+                        android:letterSpacing="0.04"
+                        android:includeFontPadding="false" />
+
+                    <TextView
+                        android:id="@+id/rangePosText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="позиция —"
+                        android:textColor="#9FB2C4"
+                        android:textSize="12sp"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false" />
+                </LinearLayout>
 
                 <com.weekendindex.nasdaqtv.RangeBarView
                     android:id="@+id/rangeBar"
@@ -277,6 +375,7 @@
                         android:text="мин --"
                         android:textColor="#9FB2C4"
                         android:textSize="13sp"
+                        android:fontFeatureSettings="tnum"
                         android:maxLines="1" />
 
                     <TextView
@@ -286,6 +385,7 @@
                         android:text="макс --"
                         android:textColor="#9FB2C4"
                         android:textSize="13sp"
+                        android:fontFeatureSettings="tnum"
                         android:maxLines="1" />
                 </LinearLayout>
             </LinearLayout>
@@ -321,11 +421,13 @@
                         <TextView
                             android:id="@+id/change24Value"
                             style="@style/StatValue"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
 
                         <TextView
                             android:id="@+id/change24Sub"
                             style="@style/StatSub"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
                     </LinearLayout>
 
@@ -345,11 +447,13 @@
                         <TextView
                             android:id="@+id/sinceCloseValue"
                             style="@style/StatValue"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
 
                         <TextView
                             android:id="@+id/sinceCloseSub"
                             style="@style/StatSub"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
                     </LinearLayout>
                 </LinearLayout>
@@ -379,6 +483,7 @@
                         <TextView
                             android:id="@+id/highValue"
                             style="@style/StatValue"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
 
                         <TextView
@@ -402,6 +507,7 @@
                         <TextView
                             android:id="@+id/lowValue"
                             style="@style/StatValue"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
 
                         <TextView
@@ -435,10 +541,13 @@
                         <TextView
                             android:id="@+id/prevCloseValue"
                             style="@style/StatValue"
+                            android:fontFeatureSettings="tnum"
                             android:text="--" />
 
                         <TextView
+                            android:id="@+id/prevCloseSub"
                             style="@style/StatSub"
+                            android:fontFeatureSettings="tnum"
                             android:text="предыдущее закрытие" />
                     </LinearLayout>
 
@@ -471,8 +580,9 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Нижняя строка -->
+        <!-- Нижняя строка (автоскрытие) -->
         <LinearLayout
+            android:id="@+id/bottomBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -537,26 +647,233 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- ===================== РЕЖИМ «ТОЛЬКО ЦЕНА» ===================== -->
+    <LinearLayout
+        android:id="@+id/priceOnlyContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal|center_vertical"
+        android:padding="28dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <TextView
+            android:id="@+id/clockBigText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="00:00:00"
+            android:textColor="@color/fg"
+            android:textSize="46sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.03"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/dateBigText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Дата (МСК)"
+            android:textColor="@color/muted"
+            android:textSize="16sp"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/nyBigText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Нью-Йорк: --"
+            android:textColor="#7FA6CC"
+            android:textSize="13sp"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/symbolBigText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Nasdaq 100"
+            android:textColor="#EDF4FB"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.02"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/priceBigText"
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:layout_marginTop="2dp"
+            android:gravity="center"
+            android:text="--"
+            android:textColor="@color/fg"
+            android:textStyle="bold"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:includeFontPadding="false"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="44sp"
+            app:autoSizeMaxTextSize="104sp"
+            app:autoSizeStepGranularity="2sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/changePctBigText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pill_bg"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="--"
+                android:textColor="@color/muted"
+                android:textSize="28sp"
+                android:textStyle="bold"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/changeAbsBigText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:text="--"
+                android:textColor="@color/muted"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/sinceCloseBigPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pill_bg"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:text="С закрытия --"
+                android:textColor="@color/muted"
+                android:textSize="21sp"
+                android:textStyle="bold"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:maxLines="1" />
+
+            <TextView
+                android:id="@+id/sinceCloseBigAbsText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="--"
+                android:textColor="@color/muted"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/momentumBigText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text=""
+            android:textColor="#C7D6E4"
+            android:textSize="16sp"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/updatedBigText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Котировка: --"
+            android:textColor="@color/muted"
+            android:textSize="13sp"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/btnSettingsBig"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/tv_icon_button_bg"
+        android:contentDescription="Настройки"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:padding="12dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_settings_gear"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Ночное приглушение -->
+    <View
+        android:id="@+id/nightOverlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#000000"
+        android:alpha="0"
+        android:clickable="false"
+        android:focusable="false"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Баннер уведомления -->
     <TextView
         android:id="@+id/alertBanner"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="22dp"
         android:layout_marginEnd="22dp"
-        android:layout_marginBottom="76dp"
-        android:background="@drawable/alert_bg"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/alert_up_bg"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:paddingTop="10dp"
         android:paddingBottom="10dp"
         android:text="Уведомление"
-        android:textColor="#1A1206"
-        android:textSize="16sp"
+        android:textColor="#F2FFF7"
+        android:textSize="15sp"
         android:textStyle="bold"
-        android:maxLines="2"
+        android:fontFeatureSettings="tnum"
+        android:lineSpacingExtra="3dp"
+        android:maxLines="4"
         android:ellipsize="end"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 

@@ -19,8 +19,22 @@ class SettingsActivity : AppCompatActivity() {
         b.inputAbove.setText(Prefs.alertAbove(this))
         b.inputBelow.setText(Prefs.alertBelow(this))
         b.inputMode.setText(Prefs.alertMode(this))
+        val impulse = Prefs.impulsePct(this)
+        b.inputImpulsePct.setText(if (impulse > 0.0) impulse.toString() else "")
+        b.inputImpulseMin.setText(Prefs.impulseMin(this).toString())
+
         b.checkSound.isChecked = Prefs.soundEnabled(this)
         b.checkGradient.isChecked = Prefs.gradientBg(this)
+        b.checkPriceOnly.isChecked = Prefs.priceOnly(this)
+        b.checkNightDim.isChecked = Prefs.nightDim(this)
+        b.checkBreakout.isChecked = Prefs.breakoutAlert(this)
+
+        b.btnTest.setOnClickListener {
+            Notifier.createChannels(this)
+            Notifier.notifyAlert(this, "Проверка уведомления", "Так будет выглядеть уведомление о цене")
+            Notifier.playTone(this, true)
+            Toast.makeText(this, "Тестовое уведомление отправлено", Toast.LENGTH_SHORT).show()
+        }
 
         b.btnSave.setOnClickListener {
             Prefs.setSymbol(this, b.inputSymbol.text.toString().ifBlank { "nasdaq" })
@@ -30,8 +44,15 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setAlertBelow(this, b.inputBelow.text.toString().trim())
             val mode = b.inputMode.text.toString().trim().lowercase().ifBlank { "cross" }
             Prefs.setAlertMode(this, if (mode == "state") "state" else "cross")
+            Prefs.setBreakoutAlert(this, b.checkBreakout.isChecked)
+            val impulsePct = b.inputImpulsePct.text.toString().trim()
+                .replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
+            Prefs.setImpulsePct(this, impulsePct)
+            Prefs.setImpulseMin(this, b.inputImpulseMin.text.toString().toIntOrNull()?.coerceIn(1, 240) ?: 15)
             Prefs.setSoundEnabled(this, b.checkSound.isChecked)
             Prefs.setGradientBg(this, b.checkGradient.isChecked)
+            Prefs.setPriceOnly(this, b.checkPriceOnly.isChecked)
+            Prefs.setNightDim(this, b.checkNightDim.isChecked)
             Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }
