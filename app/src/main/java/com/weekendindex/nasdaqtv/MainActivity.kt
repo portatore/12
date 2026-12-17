@@ -16,8 +16,6 @@ import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -204,18 +202,10 @@ class MainActivity : AppCompatActivity() {
         binding.priceOnlyContainer.visibility = if (priceOnly) View.VISIBLE else View.GONE
         binding.btnSettingsBig.visibility = if (priceOnly) View.VISIBLE else View.GONE
 
-        // График справа: если выключен, карточка рынков занимает всю правую колонку
-        val showChart = Prefs.showChart(this)
-        binding.chartCard.visibility = if (showChart) View.VISIBLE else View.GONE
-        val lp = binding.marketCard.layoutParams as LinearLayout.LayoutParams
-        if (showChart) {
-            lp.height = LinearLayout.LayoutParams.WRAP_CONTENT
-            lp.weight = 0f
-        } else {
-            lp.height = 0
-            lp.weight = 1f
-        }
-        binding.marketCard.layoutParams = lp
+        // График: диапазон 24/12/6/3 часа
+        val chartHours = Prefs.chartHours(this)
+        binding.chartView.setWindowHours(chartHours)
+        binding.chartTitleText.text = "Динамика за ${chartPeriodLabel(chartHours)}"
         updateSlideLabel()
     }
 
@@ -383,17 +373,18 @@ class MainActivity : AppCompatActivity() {
                     try {
                         val o = JSONObject(body)
                         val arr = o.optJSONArray("candles") ?: return
-                        val list = ArrayList<Pair<Long, Double>>(arr.length())
+                        val list = ArrayList<CandlePoint>(arr.length())
                         for (i in 0 until arr.length()) {
                             val c = arr.optJSONObject(i) ?: continue
                             val close = c.optDouble("close", Double.NaN)
                             val t = c.optLong("time", 0L)
-                            if (!close.isNaN() && t > 0L) list.add(t to close)
+                            val state = c.optString("state", "").ifBlank { null }
+                            if (!close.isNaN() && t > 0L) list.add(CandlePoint(t, close, state))
                         }
                         runOnUiThread {
                             if (Prefs.symbol(this@MainActivity) != sym) return@runOnUiThread
-                            candles = list
-                            binding.chartView.setData(list.map { CandlePoint(it.first, it.second) })
+                            candles = list.map { it.t to it.close }
+                            binding.chartView.setData(list)
                             updateMomentum()
                         }
                     } catch (_: Exception) {
@@ -457,9 +448,6 @@ class MainActivity : AppCompatActivity() {
         binding.sinceCloseBigAbsText.text = scAbsStr
         binding.sinceCloseBigAbsText.setTextColor(cSince)
 
-        // Цена закрытия — компактно в шапке карточки «Рынок»
-        binding.prevCloseText.text = fmtPrice(q.prevClose)
-
         // Диапазон 24ч
         val low = q.low24h
         val high = q.high24h
@@ -473,11 +461,6 @@ class MainActivity : AppCompatActivity() {
         binding.maxValue.text = fmtPrice(high)
         binding.minSub.text = rangeSub("минимальная цена", low, p)
         binding.maxSub.text = rangeSub("максимальная цена", high, p)
-
-        // Статус рынков
-        applyMarket(binding.marketStocks, q.stocksOpen)
-        applyMarket(binding.marketFutures, q.futuresOpen)
-        applyMarket(binding.marketForex, q.forexOpen)
 
         applyStatus(q)
         updateTimeUi()
@@ -625,22 +608,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyMarket(tv: TextView, open: Boolean?) {
-        val closedColor = Color.parseColor("#7C8794")
-        when (open) {
-            null -> {
-                tv.text = "—"
-                tv.setTextColor(color(R.color.muted))
-            }
-            true -> {
-                tv.text = "● открыто"
-                tv.setTextColor(color(R.color.up))
-            }
-            false -> {
-                tv.text = "● закрыто"
-                tv.setTextColor(closedColor)
-            }
-        }
+    private fun chartPeriodLabel(hours: Int): String = when (hours) {
+        3 -> "3 часа"
+        6 -> "6 часов"
+        12 -> "12 часов"
+        else -> "24 часа"
     }
 
     private fun handleEvents(events: List<AlertEngine.Event>, title: String) {

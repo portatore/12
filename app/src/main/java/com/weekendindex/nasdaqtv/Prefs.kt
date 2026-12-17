@@ -45,9 +45,15 @@ object Prefs {
     fun priceOnly(ctx: Context): Boolean = sp(ctx).getBoolean("price_only", false)
     fun setPriceOnly(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("price_only", v).apply()
 
-    // Показывать график динамики за 24 часа на главном экране.
-    fun showChart(ctx: Context): Boolean = sp(ctx).getBoolean("show_chart", true)
-    fun setShowChart(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("show_chart", v).apply()
+    // Диапазон графика на главном экране: 24, 12, 6 или 3 часа.
+    fun chartHours(ctx: Context): Int {
+        val v = sp(ctx).getInt("chart_hours", 24)
+        return if (v == 3 || v == 6 || v == 12) v else 24
+    }
+    fun setChartHours(ctx: Context, v: Int) {
+        val h = if (v == 3 || v == 6 || v == 12) v else 24
+        sp(ctx).edit().putInt("chart_hours", h).apply()
+    }
 
     // Ночное приглушение экрана (23:00-07:00 МСК).
     fun nightDim(ctx: Context): Boolean = sp(ctx).getBoolean("night_dim", false)

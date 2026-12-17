@@ -27,7 +27,12 @@ class SettingsActivity : AppCompatActivity() {
         b.checkGradient.isChecked = Prefs.gradientBg(this)
         b.checkPriceOnly.isChecked = Prefs.priceOnly(this)
         b.checkNightDim.isChecked = Prefs.nightDim(this)
-        b.checkShowChart.isChecked = Prefs.showChart(this)
+        when (Prefs.chartHours(this)) {
+            3 -> b.rbChart3.isChecked = true
+            6 -> b.rbChart6.isChecked = true
+            12 -> b.rbChart12.isChecked = true
+            else -> b.rbChart24.isChecked = true
+        }
         b.checkBreakout.isChecked = Prefs.breakoutAlert(this)
 
         b.btnTest.setOnClickListener {
@@ -54,7 +59,13 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setGradientBg(this, b.checkGradient.isChecked)
             Prefs.setPriceOnly(this, b.checkPriceOnly.isChecked)
             Prefs.setNightDim(this, b.checkNightDim.isChecked)
-            Prefs.setShowChart(this, b.checkShowChart.isChecked)
+            val chartHours = when {
+                b.rbChart3.isChecked -> 3
+                b.rbChart6.isChecked -> 6
+                b.rbChart12.isChecked -> 12
+                else -> 24
+            }
+            Prefs.setChartHours(this, chartHours)
             Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }

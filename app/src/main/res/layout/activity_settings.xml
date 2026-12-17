@@ -120,19 +120,57 @@
                 android:textColor="@color/fg"
                 android:textSize="20sp"
                 android:nextFocusUp="@id/checkPriceOnly"
-                android:nextFocusDown="@id/checkShowChart" />
+                android:nextFocusDown="@id/rbChart24" />
 
-            <CheckBox
-                android:id="@+id/checkShowChart"
+            <TextView style="@style/Label" android:text="Диапазон графика (сектора по времени подстроятся автоматически)" />
+
+            <RadioGroup
+                android:id="@+id/chartPeriodGroup"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:focusable="true"
-                android:text="Показывать график за 24 часа"
-                android:textColor="@color/fg"
-                android:textSize="20sp"
-                android:nextFocusUp="@id/checkNightDim"
-                android:nextFocusDown="@id/inputAbove" />
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rbChart24"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:focusable="true"
+                    android:text="24 часа"
+                    android:textColor="@color/fg"
+                    android:textSize="20sp"
+                    android:nextFocusUp="@id/checkNightDim" />
+
+                <RadioButton
+                    android:id="@+id/rbChart12"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="18dp"
+                    android:focusable="true"
+                    android:text="12 часов"
+                    android:textColor="@color/fg"
+                    android:textSize="20sp" />
+
+                <RadioButton
+                    android:id="@+id/rbChart6"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="18dp"
+                    android:focusable="true"
+                    android:text="6 часов"
+                    android:textColor="@color/fg"
+                    android:textSize="20sp" />
+
+                <RadioButton
+                    android:id="@+id/rbChart3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="18dp"
+                    android:focusable="true"
+                    android:text="3 часа"
+                    android:textColor="@color/fg"
+                    android:textSize="20sp"
+                    android:nextFocusDown="@id/inputAbove" />
+            </RadioGroup>
         </LinearLayout>
 
         <LinearLayout
@@ -157,7 +195,7 @@
                 style="@style/Input"
                 android:hint="например 26500"
                 android:inputType="numberDecimal|numberSigned"
-                android:nextFocusUp="@id/checkShowChart"
+                android:nextFocusUp="@id/rbChart3"
                 android:nextFocusDown="@id/inputBelow" />
 
             <TextView style="@style/Label" android:text="Уведомлять, когда цена НИЖЕ уровня (пусто = выкл.)" />
