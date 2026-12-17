@@ -127,8 +127,8 @@ class ChartView @JvmOverloads constructor(
         val lo = minV - pad
         val hi = maxV + pad
 
-        val insetL = 2f * density
-        val insetR = 5f * density
+        val insetL = 4f * density
+        val insetR = 9f * density
         val usableW = (w - insetL - insetR).coerceAtLeast(1f)
         val n = points.size
 
