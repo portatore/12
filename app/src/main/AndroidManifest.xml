@@ -18,6 +18,8 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustPan"
             android:theme="@style/Theme.NasdaqTv" />
         <activity
             android:name=".MainActivity"
