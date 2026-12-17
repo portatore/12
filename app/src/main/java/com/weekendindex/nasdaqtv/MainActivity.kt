@@ -6,12 +6,16 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -279,50 +283,101 @@ class MainActivity : AppCompatActivity() {
         val sc = q.sinceClosePct
         val scAbs = q.sinceCloseAbs
 
-        val changeColor = when {
+        val c24 = when {
             pct == null -> color(R.color.muted)
-            (pct ?: 0.0) >= 0.0 -> color(R.color.up)
+            pct >= 0.0 -> color(R.color.up)
             else -> color(R.color.down)
         }
-        val scColor = when {
+        val cSince = when {
             sc == null -> color(R.color.muted)
-            (sc ?: 0.0) >= 0.0 -> color(R.color.up)
+            sc >= 0.0 -> color(R.color.up)
             else -> color(R.color.down)
         }
 
-        binding.change24Value.text = if (pct == null) "—" else (if (pct > 0) "+" else "") + fmt2(pct) + "%"
-        binding.change24Value.setTextColor(changeColor)
-        binding.change24Sub.text = if (absV == null) "Нет данных" else ((if (absV > 0) "+" else "") + fmtPrice(absV) + " пт")
-        binding.change24Sub.setTextColor(changeColor)
+        // Изменение за 24 часа
+        binding.change24Value.text = if (pct == null) "—" else signedPct(pct)
+        binding.change24Value.setTextColor(c24)
+        binding.change24Sub.text = if (absV == null) "нет данных" else signedPoints(absV)
+        binding.change24Sub.setTextColor(c24)
 
-        binding.sinceCloseValue.text = if (sc == null) "—" else (if (sc > 0) "+" else "") + fmt2(sc) + "%"
-        binding.sinceCloseValue.setTextColor(scColor)
-        binding.sinceCloseSub.text = if (scAbs == null) "Нет данных" else ((if (scAbs > 0) "+" else "") + fmtPrice(scAbs) + " пт")
-        binding.sinceCloseSub.setTextColor(scColor)
+        // С момента закрытия
+        binding.sinceCloseValue.text = if (sc == null) "—" else signedPct(sc)
+        binding.sinceCloseValue.setTextColor(cSince)
+        binding.sinceCloseSub.text = if (scAbs == null) "нет данных" else signedPoints(scAbs)
+        binding.sinceCloseSub.setTextColor(cSince)
 
+        // Крупный блок цены
+        val arrow = when {
+            pct == null -> ""
+            pct > 0.0 -> "▲ "
+            pct < 0.0 -> "▼ "
+            else -> ""
+        }
+        binding.changePctText.text = if (pct == null) "—" else arrow + signedPct(pct)
+        binding.changePctText.setTextColor(c24)
+        binding.changeAbsText.text = if (absV == null) "" else signedPoints(absV) + " за 24 ч"
+        binding.changeAbsText.setTextColor(c24)
+
+        binding.sinceCloseText.text = when {
+            sc == null -> "С закрытия: —"
+            else -> {
+                val absPart = if (scAbs != null) "  (" + signedPoints(scAbs) + ")" else ""
+                "С закрытия: " + signedPct(sc) + absPart
+            }
+        }
+        binding.sinceCloseText.setTextColor(cSince)
+
+        // Карточки
         binding.prevCloseValue.text = fmtPrice(q.prevClose)
         binding.highValue.text = fmtPrice(q.high24h)
         binding.lowValue.text = fmtPrice(q.low24h)
 
-        val mParts = mutableListOf<String>()
-        q.stocksOpen?.let { mParts.add("Акции: " + if (it) "открыто" else "закрыто") }
-        q.futuresOpen?.let { mParts.add("Фьючерсы: " + if (it) "открыто" else "закрыто") }
-        q.forexOpen?.let { mParts.add("Форекс: " + if (it) "открыто" else "закрыто") }
-        binding.marketText.text = if (mParts.isEmpty()) "—" else mParts.joinToString("   •   ")
-        binding.marketStatusValue.text = when {
-            mParts.isEmpty() -> "—"
-            else -> mParts.joinToString("\n")
-        }
+        // Диапазон 24ч
+        binding.rangeBar.setRange(q.low24h, q.high24h, q.price)
+        binding.rangeLowText.text = "мин " + fmtPrice(q.low24h)
+        binding.rangeHighText.text = "макс " + fmtPrice(q.high24h)
+
+        binding.marketStatusValue.text = marketStatusText(q)
 
         val nowStr = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(mskZone).format(Instant.now())
         binding.updatedText.text = "Обновлено: $nowStr МСК"
-        binding.updatedText.setTextColor(color(R.color.up))
-        binding.statusText.text = "Связь OK • weekendindex.com"
+        binding.updatedText.setTextColor(color(R.color.muted))
+        binding.statusText.text = "Связь: weekendindex.com"
         binding.statusText.setTextColor(color(R.color.up))
 
         checkAlerts(q)
         updateSlideLabel()
     }
+
+    private fun marketStatusText(q: Quote): CharSequence {
+        val parts = mutableListOf<Pair<String, Boolean>>()
+        q.stocksOpen?.let { parts.add("Акции" to it) }
+        q.futuresOpen?.let { parts.add("Фьючерсы" to it) }
+        q.forexOpen?.let { parts.add("Форекс" to it) }
+        if (parts.isEmpty()) return "—"
+
+        val sb = SpannableStringBuilder()
+        val closedColor = Color.parseColor("#7C8794")
+        parts.forEachIndexed { index, (name, open) ->
+            if (index > 0) sb.append("\n")
+            sb.append(name)
+            sb.append("  ")
+            val start = sb.length
+            sb.append(if (open) "● открыто" else "● закрыто")
+            sb.append("")
+            sb.setSpan(
+                ForegroundColorSpan(if (open) color(R.color.up) else closedColor),
+                start,
+                sb.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return sb
+    }
+
+    private fun signedPct(v: Double): String = (if (v > 0) "+" else "") + fmt2(v) + "%"
+
+    private fun signedPoints(v: Double): String = (if (v > 0) "+" else "") + fmtPrice(v) + " пт"
 
     private fun checkAlerts(q: Quote) {
         val p = q.price ?: return
@@ -440,13 +495,13 @@ class MainActivity : AppCompatActivity() {
             absV >= 0.01 -> 4
             else -> 6
         }
-        val nf = NumberFormat.getNumberInstance(Locale.US)
+        val nf = NumberFormat.getNumberInstance(Locale("ru"))
         nf.minimumFractionDigits = dp
         nf.maximumFractionDigits = dp
         return nf.format(v)
     }
 
-    private fun fmt2(v: Double): String = String.format(Locale.US, "%.2f", v)
+    private fun fmt2(v: Double): String = String.format(Locale("ru"), "%.2f", v)
 
     private fun color(id: Int): Int = ContextCompat.getColor(this, id)
 
