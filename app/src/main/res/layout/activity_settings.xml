@@ -120,6 +120,18 @@
                 android:textColor="@color/fg"
                 android:textSize="20sp"
                 android:nextFocusUp="@id/checkPriceOnly"
+                android:nextFocusDown="@id/checkShowChart" />
+
+            <CheckBox
+                android:id="@+id/checkShowChart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:focusable="true"
+                android:text="Показывать график за 24 часа"
+                android:textColor="@color/fg"
+                android:textSize="20sp"
+                android:nextFocusUp="@id/checkNightDim"
                 android:nextFocusDown="@id/inputAbove" />
         </LinearLayout>
 
@@ -145,7 +157,7 @@
                 style="@style/Input"
                 android:hint="например 26500"
                 android:inputType="numberDecimal|numberSigned"
-                android:nextFocusUp="@id/checkNightDim"
+                android:nextFocusUp="@id/checkShowChart"
                 android:nextFocusDown="@id/inputBelow" />
 
             <TextView style="@style/Label" android:text="Уведомлять, когда цена НИЖЕ уровня (пусто = выкл.)" />

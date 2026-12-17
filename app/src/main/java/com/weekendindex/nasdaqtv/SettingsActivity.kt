@@ -27,6 +27,7 @@ class SettingsActivity : AppCompatActivity() {
         b.checkGradient.isChecked = Prefs.gradientBg(this)
         b.checkPriceOnly.isChecked = Prefs.priceOnly(this)
         b.checkNightDim.isChecked = Prefs.nightDim(this)
+        b.checkShowChart.isChecked = Prefs.showChart(this)
         b.checkBreakout.isChecked = Prefs.breakoutAlert(this)
 
         b.btnTest.setOnClickListener {
@@ -53,6 +54,7 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setGradientBg(this, b.checkGradient.isChecked)
             Prefs.setPriceOnly(this, b.checkPriceOnly.isChecked)
             Prefs.setNightDim(this, b.checkNightDim.isChecked)
+            Prefs.setShowChart(this, b.checkShowChart.isChecked)
             Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }

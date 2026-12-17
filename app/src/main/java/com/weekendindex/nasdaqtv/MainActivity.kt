@@ -16,6 +16,8 @@ import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -201,6 +203,19 @@ class MainActivity : AppCompatActivity() {
         binding.content.visibility = if (priceOnly) View.GONE else View.VISIBLE
         binding.priceOnlyContainer.visibility = if (priceOnly) View.VISIBLE else View.GONE
         binding.btnSettingsBig.visibility = if (priceOnly) View.VISIBLE else View.GONE
+
+        // График справа: если выключен, карточка рынков занимает всю правую колонку
+        val showChart = Prefs.showChart(this)
+        binding.chartCard.visibility = if (showChart) View.VISIBLE else View.GONE
+        val lp = binding.marketCard.layoutParams as LinearLayout.LayoutParams
+        if (showChart) {
+            lp.height = LinearLayout.LayoutParams.WRAP_CONTENT
+            lp.weight = 0f
+        } else {
+            lp.height = 0
+            lp.weight = 1f
+        }
+        binding.marketCard.layoutParams = lp
         updateSlideLabel()
     }
 
@@ -305,6 +320,9 @@ class MainActivity : AppCompatActivity() {
             if (lastQuote != null && lastQuote?.symbol?.lowercase() != sym) {
                 lastQuote = null
                 candles = emptyList()
+                binding.chartView.clear()
+                binding.momentumText.visibility = View.GONE
+                binding.momentumBigText.visibility = View.GONE
             }
         }
         val url = "https://www.weekendindex.com/api/quote.php?symbol=$sym"
@@ -375,6 +393,7 @@ class MainActivity : AppCompatActivity() {
                         runOnUiThread {
                             if (Prefs.symbol(this@MainActivity) != sym) return@runOnUiThread
                             candles = list
+                            binding.chartView.setData(list.map { CandlePoint(it.first, it.second) })
                             updateMomentum()
                         }
                     } catch (_: Exception) {
@@ -412,43 +431,25 @@ class MainActivity : AppCompatActivity() {
             else -> color(R.color.down)
         }
 
-        // Карточки: изменение за 24 часа
-        binding.change24Value.text = if (pct == null) "—" else signedPct(pct)
-        binding.change24Value.setTextColor(c24)
-        binding.change24Sub.text = if (absV == null) "нет данных" else signedPoints(absV)
-        binding.change24Sub.setTextColor(c24)
-
-        // Карточки: с момента закрытия
-        binding.sinceCloseValue.text = if (sc == null) "—" else signedPct(sc)
-        binding.sinceCloseValue.setTextColor(cSince)
-        binding.sinceCloseSub.text = if (scAbs == null) "нет данных" else signedPoints(scAbs)
-        binding.sinceCloseSub.setTextColor(cSince)
-
-        // Крупный блок: плашка 24ч + пункты
-        val arrow = when {
-            pct == null -> ""
-            pct > 0.0 -> "▲ "
-            pct < 0.0 -> "▼ "
-            else -> ""
-        }
-        val pctPill = if (pct == null) "—" else arrow + signedPct(pct)
-        binding.changePctText.text = pctPill
+        // Изменение за 24 часа: подпись, процент с цветным треугольником, пункты
+        val pctText = if (pct == null) "—" else arrowFor(pct) + signedPct(pct)
+        binding.changePctText.text = pctText
         binding.changePctText.setTextColor(c24)
-        binding.changePctBigText.text = pctPill
+        binding.changePctBigText.text = pctText
         binding.changePctBigText.setTextColor(c24)
 
-        val absText = if (absV == null) "—" else signedPoints(absV) + " за 24 ч"
+        val absText = if (absV == null) "—" else signedPoints(absV)
         binding.changeAbsText.text = absText
         binding.changeAbsText.setTextColor(c24)
         binding.changeAbsBigText.text = absText
         binding.changeAbsBigText.setTextColor(c24)
 
-        // Крупный блок: плашка "С закрытия" + пункты (в том же стиле)
-        val scPill = if (sc == null) "С закрытия —" else "С закрытия " + signedPct(sc)
-        binding.sinceClosePill.text = scPill
-        binding.sinceClosePill.setTextColor(cSince)
-        binding.sinceCloseBigPill.text = scPill
-        binding.sinceCloseBigPill.setTextColor(cSince)
+        // С закрытия: такой же блок — подпись, процент с треугольником, пункты
+        val scText = if (sc == null) "—" else arrowFor(sc) + signedPct(sc)
+        binding.sinceClosePctText.text = scText
+        binding.sinceClosePctText.setTextColor(cSince)
+        binding.sinceCloseBigPctText.text = scText
+        binding.sinceCloseBigPctText.setTextColor(cSince)
 
         val scAbsStr = if (scAbs == null) "—" else signedPoints(scAbs)
         binding.sinceCloseAbsText.text = scAbsStr
@@ -456,22 +457,8 @@ class MainActivity : AppCompatActivity() {
         binding.sinceCloseBigAbsText.text = scAbsStr
         binding.sinceCloseBigAbsText.setTextColor(cSince)
 
-        // Карточки: макс / мин / цена закрытия (подписи сохраняем)
-        binding.prevCloseValue.text = fmtPrice(q.prevClose)
-        binding.highValue.text = fmtPrice(q.high24h)
-        binding.lowValue.text = fmtPrice(q.low24h)
-
-        // Подпись к цене закрытия: расстояние от текущей цены в процентах
-        val prev = q.prevClose
-        val curPrice = q.price
-        if (prev != null && prev > 0.0 && curPrice != null) {
-            val d = (curPrice - prev) / prev * 100.0
-            binding.prevCloseSub.text = signedPct(d) + " к закрытию"
-            binding.prevCloseSub.setTextColor(if (d >= 0.0) color(R.color.up) else color(R.color.down))
-        } else {
-            binding.prevCloseSub.text = "предыдущее закрытие"
-            binding.prevCloseSub.setTextColor(color(R.color.muted))
-        }
+        // Цена закрытия — компактно в шапке карточки «Рынок»
+        binding.prevCloseText.text = fmtPrice(q.prevClose)
 
         // Диапазон 24ч
         val low = q.low24h
@@ -482,18 +469,16 @@ class MainActivity : AppCompatActivity() {
             ((p - low) / (high - low) * 100.0).coerceIn(0.0, 100.0)
         } else null
         binding.rangePosText.text = if (posPct == null) "позиция —" else "позиция ${Math.round(posPct)}%"
-        binding.rangeLowText.text = when {
-            low == null -> "мин —"
-            p != null && p > 0 -> "мин " + fmtPrice(low) + "  (" + signedPct((low - p) / p * 100.0) + ")"
-            else -> "мин " + fmtPrice(low)
-        }
-        binding.rangeHighText.text = when {
-            high == null -> "макс —"
-            p != null && p > 0 -> "макс " + fmtPrice(high) + "  (" + signedPct((high - p) / p * 100.0) + ")"
-            else -> "макс " + fmtPrice(high)
-        }
+        binding.minValue.text = fmtPrice(low)
+        binding.maxValue.text = fmtPrice(high)
+        binding.minSub.text = rangeSub("минимальная цена", low, p)
+        binding.maxSub.text = rangeSub("максимальная цена", high, p)
 
-        binding.marketStatusValue.text = marketStatusText(q)
+        // Статус рынков
+        applyMarket(binding.marketStocks, q.stocksOpen)
+        applyMarket(binding.marketFutures, q.futuresOpen)
+        applyMarket(binding.marketForex, q.forexOpen)
+
         applyStatus(q)
         updateTimeUi()
         updateMomentum()
@@ -622,28 +607,40 @@ class MainActivity : AppCompatActivity() {
         binding.momentumBigText.visibility = View.VISIBLE
     }
 
-    private fun marketStatusText(q: Quote): CharSequence {
-        val parts = mutableListOf<Pair<String, Boolean>>()
-        q.stocksOpen?.let { parts.add("Акции" to it) }
-        q.futuresOpen?.let { parts.add("Фьючерсы" to it) }
-        q.forexOpen?.let { parts.add("Форекс" to it) }
-        if (parts.isEmpty()) return "—"
+    private fun arrowFor(v: Double?): String = when {
+        v == null -> ""
+        v > 0.0 -> "▲ "
+        v < 0.0 -> "▼ "
+        else -> ""
+    }
 
-        val sb = SpannableStringBuilder()
-        val closedColor = Color.parseColor("#7C8794")
-        parts.forEachIndexed { index, (name, open) ->
-            if (index > 0) sb.append("\n")
-            sb.append(name).append("  ")
-            val start = sb.length
-            sb.append(if (open) "● открыто" else "● закрыто")
-            sb.setSpan(
-                ForegroundColorSpan(if (open) color(R.color.up) else closedColor),
-                start,
-                sb.length,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
+    // Подпись под мин/макс: сохраняем «минимальная/максимальная цена» и добавляем расстояние до текущей цены
+    private fun rangeSub(base: String, extreme: Double?, price: Double?): String {
+        if (extreme == null || price == null || price <= 0.0) return base
+        val d = (extreme - price) / price * 100.0
+        return when {
+            abs(d) < 0.005 -> base
+            d < 0.0 -> "$base · ниже на ${fmt2(abs(d))}%"
+            else -> "$base · выше на ${fmt2(abs(d))}%"
         }
-        return sb
+    }
+
+    private fun applyMarket(tv: TextView, open: Boolean?) {
+        val closedColor = Color.parseColor("#7C8794")
+        when (open) {
+            null -> {
+                tv.text = "—"
+                tv.setTextColor(color(R.color.muted))
+            }
+            true -> {
+                tv.text = "● открыто"
+                tv.setTextColor(color(R.color.up))
+            }
+            false -> {
+                tv.text = "● закрыто"
+                tv.setTextColor(closedColor)
+            }
+        }
     }
 
     private fun handleEvents(events: List<AlertEngine.Event>, title: String) {

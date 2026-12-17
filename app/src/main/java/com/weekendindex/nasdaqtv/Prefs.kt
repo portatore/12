@@ -45,6 +45,10 @@ object Prefs {
     fun priceOnly(ctx: Context): Boolean = sp(ctx).getBoolean("price_only", false)
     fun setPriceOnly(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("price_only", v).apply()
 
+    // Показывать график динамики за 24 часа на главном экране.
+    fun showChart(ctx: Context): Boolean = sp(ctx).getBoolean("show_chart", true)
+    fun setShowChart(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("show_chart", v).apply()
+
     // Ночное приглушение экрана (23:00-07:00 МСК).
     fun nightDim(ctx: Context): Boolean = sp(ctx).getBoolean("night_dim", false)
     fun setNightDim(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("night_dim", v).apply()
