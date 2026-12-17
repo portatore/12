@@ -442,7 +442,7 @@
 
                         <TextView
                             style="@style/StatLabel"
-                            android:text="С момента закрытия" />
+                            android:text="С закрытия" />
 
                         <TextView
                             android:id="@+id/sinceCloseValue"
