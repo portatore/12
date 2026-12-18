@@ -14,6 +14,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import android.view.View
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.asin
@@ -25,7 +27,8 @@ import kotlin.math.tan
 
 /**
  * Живое звёздное небо: реальное положение звёзд на текущий момент.
- * - Каталог 5044 звёзд до 6-й величины (assets/stars.dat) + линии созвездий (assets/const_lines.dat).
+ * - Каталог 118 216 звёзд до 13,8-й величины (assets/stars_full.bin, на основе HYG / d3-celestial)
+ *   + линии созвездий (assets/const_lines.dat).
  * - Местное звёздное время = гринвичское звёздное время (по UTC) + долгота наблюдателя.
  *   Наблюдатель определяется по часовому поясу устройства (для России — координаты
  *   соответствующего часового пояса; для МСК это Москва, 55.75° с.ш., 37.62° в.д.).
@@ -92,10 +95,11 @@ class SkyView @JvmOverloads constructor(
         intArrayOf(255, 244, 224),
         intArrayOf(255, 214, 168)
     )
-    private val sizeRadiiDp = floatArrayOf(2.35f, 1.65f, 1.12f, 0.82f)
-    private val sizeAlphas = intArrayOf(250, 205, 140, 95)
+    // 8 классов яркости (от 2,6 до 13,8 зв. вел.) × 4 цвета
+    private val sizeRadiiDp = floatArrayOf(2.35f, 1.65f, 1.12f, 0.88f, 0.74f, 0.65f, 0.58f, 0.52f)
+    private val sizeAlphas = intArrayOf(250, 210, 155, 112, 82, 60, 44, 32)
 
-    private val groupPaints: Array<Paint> = Array(16) { gi ->
+    private val groupPaints: Array<Paint> = Array(sizeRadiiDp.size * 4) { gi ->
         val sizeCls = gi / 4
         val col = gi % 4
         val c = colorRgb[col]
@@ -119,7 +123,7 @@ class SkyView @JvmOverloads constructor(
     private val horizonPaint = Paint()
     private val glowDrawPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    // Млечный Путь: низкое разрешение, растягивается с фильтрацией
+    // Млечный Путь: текстура 384×216, растягивается с билинейной фильтрацией
     private var glowBmp: Bitmap? = null
     private var glowPixels: IntArray? = null
     private var glowReady = false
@@ -190,50 +194,55 @@ class SkyView @JvmOverloads constructor(
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        val lists = Array(16) { ArrayList<Float>(512) }
+        val nCls = sizeRadiiDp.size
+        val lists = Array(nCls * 4) { ArrayList<Float>(1024) }
         val bx = ArrayList<Float>()
         val by = ArrayList<Float>()
         val bz = ArrayList<Float>()
         val bm = ArrayList<Float>()
         val bc = ArrayList<Int>()
         try {
-            context.assets.open("stars.dat").bufferedReader().useLines { seq ->
-                seq.forEach { raw ->
-                    val line = raw.trim()
-                    if (line.isEmpty()) return@forEach
-                    val p = line.split(' ')
-                    if (p.size < 4) return@forEach
-                    val ra = Math.toRadians(p[0].toDouble())
-                    val dec = Math.toRadians(p[1].toDouble())
-                    val mag = p[2].toFloat()
-                    val bv = p[3].toFloat()
-                    val cd = cos(dec)
-                    val x = (cd * cos(ra)).toFloat()
-                    val y = (cd * sin(ra)).toFloat()
-                    val z = sin(dec).toFloat()
-                    val col = when {
-                        bv < -0.05f -> 0
-                        bv < 0.35f -> 1
-                        bv < 0.85f -> 2
-                        else -> 3
+            // Бинарный каталог: int32 count, далее записи <float ra°, float dec°, int16 mag×100, int16 bv×100>
+            val bytes = context.assets.open("stars_full.bin").use { it.readBytes() }
+            val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val count = buf.int
+            for (i in 0 until count) {
+                val raDeg = buf.float.toDouble()
+                val decDeg = buf.float.toDouble()
+                val mag = buf.short / 100f
+                val bv = buf.short / 100f
+                val ra = Math.toRadians(raDeg)
+                val dec = Math.toRadians(decDeg)
+                val cd = cos(dec)
+                val x = (cd * cos(ra)).toFloat()
+                val y = (cd * sin(ra)).toFloat()
+                val z = sin(dec).toFloat()
+                val col = when {
+                    bv < -0.05f -> 0
+                    bv < 0.35f -> 1
+                    bv < 0.85f -> 2
+                    else -> 3
+                }
+                if (mag < 1.2f) {
+                    bx.add(x); by.add(y); bz.add(z); bm.add(mag); bc.add(col)
+                } else {
+                    val sc = when {
+                        mag < 2.6f -> 0
+                        mag < 3.9f -> 1
+                        mag < 5.1f -> 2
+                        mag < 6.3f -> 3
+                        mag < 7.5f -> 4
+                        mag < 8.8f -> 5
+                        mag < 10.2f -> 6
+                        else -> 7
                     }
-                    if (mag < 1.2f) {
-                        bx.add(x); by.add(y); bz.add(z); bm.add(mag); bc.add(col)
-                    } else {
-                        val sc = when {
-                            mag < 2.6f -> 0
-                            mag < 3.9f -> 1
-                            mag < 5.1f -> 2
-                            else -> 3
-                        }
-                        val list = lists[sc * 4 + col]
-                        list.add(x); list.add(y); list.add(z)
-                    }
+                    val list = lists[sc * 4 + col]
+                    list.add(x); list.add(y); list.add(z)
                 }
             }
         } catch (_: Exception) {
         }
-        groups = Array(16) { StarGroup(lists[it].toFloatArray()) }
+        groups = Array(nCls * 4) { StarGroup(lists[it].toFloatArray()) }
         val bn = bx.size
         brightVec = FloatArray(bn * 3)
         brightMag = FloatArray(bn)
@@ -337,8 +346,8 @@ class SkyView @JvmOverloads constructor(
     }
 
     private fun rebuildGlow() {
-        val gw = 240
-        val gh = 135
+        val gw = 384
+        val gh = 216
         if (glowBmp == null) glowBmp = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888)
         if (glowPixels == null) glowPixels = IntArray(gw * gh)
         val px = glowPixels ?: return
@@ -371,7 +380,14 @@ class SkyView @JvmOverloads constructor(
                 val db = (b - 0.015f) / 0.035f
                 val rift = exp(-(db * db)) * (0.35f + 0.65f * bulge)
                 g *= (1f - 0.5f * rift)
-                g *= 0.82f + 0.18f * sin(l * 5.3f + 0.7f) * sin(b * 23.0f + 1.1f)
+                // Тонкие пылевые прожилки и клочковатая структура звёздных облаков
+                val d2 = (b + 0.03f + 0.015f * sin(l * 6.0f)) / 0.022f
+                val dust = exp(-(d2 * d2)) * (0.4f + 0.6f * bulge)
+                g *= (1f - 0.35f * dust)
+                val n1 = sin(l * 9.7f + b * 17.3f + 0.7f) * sin(l * 21.0f - b * 11.0f + 2.1f)
+                val n2 = sin(l * 37.0f + b * 29.0f + 4.3f)
+                g *= 0.84f + 0.10f * n1 + 0.06f * n2
+                g *= 1f + 0.08f * sin(l * 53.0f + b * 41.0f)
                 val hf = ((alt + 0.015f) / 0.06f).coerceIn(0f, 1f)
                 g *= hf
                 if (g < 0.006f) {
@@ -453,7 +469,7 @@ class SkyView @JvmOverloads constructor(
         val r0 = rightEq[0]; val r1 = rightEq[1]; val r2 = rightEq[2]
         val u0 = upEq[0]; val u1 = upEq[1]; val u2 = upEq[2]
         val z0 = zenithEq[0]; val z1 = zenithEq[1]; val z2 = zenithEq[2]
-        for (gi in 0 until 16) {
+        for (gi in 0 until groupPaints.size) {
             val g = groups[gi]
             if (g.count == 0) continue
             val vec = g.vec
