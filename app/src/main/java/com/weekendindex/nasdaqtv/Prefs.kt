@@ -55,6 +55,10 @@ object Prefs {
         sp(ctx).edit().putInt("chart_hours", h).apply()
     }
 
+    // Живое звёздное небо на фоне (реальное положение звёзд по времени и часовому поясу).
+    fun skyBg(ctx: Context): Boolean = sp(ctx).getBoolean("sky_bg", true)
+    fun setSkyBg(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sky_bg", v).apply()
+
     // Ночное приглушение экрана (23:00-07:00 МСК).
     fun nightDim(ctx: Context): Boolean = sp(ctx).getBoolean("night_dim", false)
     fun setNightDim(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("night_dim", v).apply()

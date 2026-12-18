@@ -25,6 +25,7 @@ class SettingsActivity : AppCompatActivity() {
 
         b.checkSound.isChecked = Prefs.soundEnabled(this)
         b.checkGradient.isChecked = Prefs.gradientBg(this)
+        b.checkSky.isChecked = Prefs.skyBg(this)
         b.checkPriceOnly.isChecked = Prefs.priceOnly(this)
         b.checkNightDim.isChecked = Prefs.nightDim(this)
         when (Prefs.chartHours(this)) {
@@ -57,6 +58,7 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setImpulseMin(this, b.inputImpulseMin.text.toString().toIntOrNull()?.coerceIn(1, 240) ?: 15)
             Prefs.setSoundEnabled(this, b.checkSound.isChecked)
             Prefs.setGradientBg(this, b.checkGradient.isChecked)
+            Prefs.setSkyBg(this, b.checkSky.isChecked)
             Prefs.setPriceOnly(this, b.checkPriceOnly.isChecked)
             Prefs.setNightDim(this, b.checkNightDim.isChecked)
             val chartHours = when {

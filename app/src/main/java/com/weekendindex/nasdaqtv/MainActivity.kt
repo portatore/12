@@ -110,7 +110,7 @@ class MainActivity : AppCompatActivity() {
     private val slideRunnable = object : Runnable {
         override fun run() {
             val sec = Prefs.slideSec(this@MainActivity)
-            if (!paused && sec > 0 && slides.size > 1) {
+            if (!Prefs.skyBg(this@MainActivity) && !paused && sec > 0 && slides.size > 1) {
                 nextSlide(animate = true)
             }
             val nextSec = Prefs.slideSec(this@MainActivity).coerceAtLeast(5)
@@ -201,6 +201,14 @@ class MainActivity : AppCompatActivity() {
         binding.symbolBigText.text = symbolDisplayName(symbol)
         binding.gradientOverlay.visibility = if (Prefs.gradientBg(this)) View.VISIBLE else View.GONE
 
+        // Фон: живое звёздное небо (реальное положение звёзд) или слайд-шоу картинок
+        val sky = Prefs.skyBg(this)
+        binding.skyView.visibility = if (sky) View.VISIBLE else View.GONE
+        binding.skyView.setPaused(paused)
+        binding.bgImageA.visibility = if (sky) View.GONE else View.VISIBLE
+        binding.bgImageB.visibility = if (sky) View.GONE else View.VISIBLE
+        binding.overlay.alpha = if (sky) 0.55f else 1f
+
         val priceOnly = Prefs.priceOnly(this)
         binding.content.visibility = if (priceOnly) View.GONE else View.VISIBLE
         binding.priceOnlyContainer.visibility = if (priceOnly) View.VISIBLE else View.GONE
@@ -230,6 +238,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun restartSlideTimer() {
         handler.removeCallbacks(slideRunnable)
+        if (Prefs.skyBg(this)) return
         val sec = Prefs.slideSec(this)
         if (sec > 0 && slides.size > 1) {
             handler.postDelayed(slideRunnable, (sec.coerceAtLeast(5) * 1000).toLong())
@@ -239,6 +248,7 @@ class MainActivity : AppCompatActivity() {
     private fun togglePause() {
         paused = !paused
         binding.btnPause.text = if (paused) "Продолжить" else "Пауза фона"
+        binding.skyView.setPaused(paused)
         updateSlideLabel()
         Toast.makeText(this, if (paused) "Смена фона на паузе" else "Смена фона включена", Toast.LENGTH_SHORT).show()
         restartSlideTimer()
@@ -272,6 +282,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSlideLabel() {
+        if (Prefs.skyBg(this)) {
+            binding.slideText.text = if (paused) "Фон: звёздное небо [пауза]" else "Фон: звёздное небо"
+            return
+        }
         val sec = Prefs.slideSec(this)
         val status = when {
             slides.size <= 1 -> ""
@@ -713,12 +727,14 @@ class MainActivity : AppCompatActivity() {
         if (!priceOnly) showChrome()
         return when (keyCode) {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                if (Prefs.skyBg(this)) return true
                 if (!priceOnly && (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton)) {
                     return super.onKeyDown(keyCode, event)
                 }
                 nextSlide(true); restartSlideTimer(); true
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                if (Prefs.skyBg(this)) return true
                 if (!priceOnly && (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton)) {
                     return super.onKeyDown(keyCode, event)
                 }

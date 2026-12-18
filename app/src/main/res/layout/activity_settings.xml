@@ -97,6 +97,23 @@
                 android:textColor="#E4ECF3"
                 android:textSize="18sp"
                 android:nextFocusUp="@id/inputRefresh"
+                android:nextFocusDown="@id/checkSky" />
+
+            <CheckBox
+                android:id="@+id/checkSky"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/focus_row_bg"
+                android:focusable="true"
+                android:paddingStart="8dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="Живое звёздное небо (реальное положение звёзд по времени и часовому поясу)"
+                android:textColor="#E4ECF3"
+                android:textSize="18sp"
+                android:nextFocusUp="@id/checkGradient"
                 android:nextFocusDown="@id/checkPriceOnly" />
 
             <CheckBox
@@ -113,7 +130,7 @@
                 android:text="Режим «только цена» (крупная цена и часы)"
                 android:textColor="#E4ECF3"
                 android:textSize="18sp"
-                android:nextFocusUp="@id/checkGradient"
+                android:nextFocusUp="@id/checkSky"
                 android:nextFocusDown="@id/checkNightDim" />
 
             <CheckBox
