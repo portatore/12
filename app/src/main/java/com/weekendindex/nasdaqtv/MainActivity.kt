@@ -208,9 +208,13 @@ class MainActivity : AppCompatActivity() {
         // График: диапазон 24/12/6/3 часа
         val chartHours = Prefs.chartHours(this)
         binding.chartView.setWindowHours(chartHours)
+        binding.chartView.setAlertLevels(parseLevel(Prefs.alertAbove(this)), parseLevel(Prefs.alertBelow(this)))
         binding.chartTitleText.text = "Динамика за ${chartPeriodLabel(chartHours)}"
         updateSlideLabel()
     }
+
+    private fun parseLevel(raw: String): Double? =
+        raw.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
 
     private fun startLivePulse() {
         liveAnimator?.cancel()

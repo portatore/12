@@ -1,5 +1,6 @@
 package com.weekendindex.nasdaqtv
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,6 +13,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -22,17 +24,21 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 
 data class CandlePoint(val t: Long, val close: Double, val state: String? = null)
+
+private data class SessionZone(val start: Long, val end: Long, val state: String)
 
 /**
  * Живой линейный график по 5-минутным закрытиям.
  * В API нет OHLC/объёма, поэтому линия с заливкой (без свечей).
  * Окно всегда привязано к «сейчас»: график прокручивается во времени,
- * а последняя точка тянется к текущей цене (обновляется на каждом тике котировки).
+ * а последняя точка плавно тянется к текущей цене (обновляется на каждом тике котировки).
  * Показывает последние N часов (24/12/6/3), 6 временных секторов,
- * границу закрытия торгов, динамическую шкалу и «бирку» текущей цены.
+ * подложку торговых сессий, уровни уведомлений, границу закрытия торгов,
+ * динамическую шкалу с гистерезисом и «бирку» текущей цены в колонке шкалы.
  */
 class ChartView @JvmOverloads constructor(
     context: Context,
@@ -42,13 +48,27 @@ class ChartView @JvmOverloads constructor(
     private var allPoints: List<CandlePoint> = emptyList()
     private var points: List<CandlePoint> = emptyList()
     private var closeBoundaries: List<Long> = emptyList()
+    private var zones: List<SessionZone> = emptyList()
     private var windowHours = 24
     private var up = true
     private var hasData = false
     private var hasAnyData = false
-    private var livePrice: Double? = null
+    private var liveTarget: Double? = null
+    private var liveShown: Double? = null
+    private var liveAnimator: ValueAnimator? = null
+    private var alertAbove: Double? = null
+    private var alertBelow: Double? = null
     private var windowFrom = 0L
     private var windowTo = 0L
+
+    // Гистерезис шкалы: не пересчитываем деления на каждом тике, чтобы ось не «дёргалась»
+    private var axisValid = false
+    private var axisLo = 0.0
+    private var axisHi = 0.0
+    private var axisStep = 0.0
+    private var axisKLo = 0L
+    private var axisKHi = 0L
+    private var axisPlotH = 0f
 
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
@@ -62,6 +82,24 @@ class ChartView @JvmOverloads constructor(
         color = Color.parseColor("#1AFFFFFF")
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
+    }
+    private val zonePrePaint = Paint().apply {
+        color = Color.parseColor("#127FA9FF")
+        style = Paint.Style.FILL
+    }
+    private val zoneRthPaint = Paint().apply {
+        color = Color.parseColor("#1234D399")
+        style = Paint.Style.FILL
+    }
+    private val zoneAfterPaint = Paint().apply {
+        color = Color.parseColor("#12F5C15C")
+        style = Paint.Style.FILL
+    }
+    private val zoneTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 8.5f * scaledDensity
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.12f
+        textAlign = Paint.Align.LEFT
     }
     private val closeLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#E8B44C")
@@ -78,6 +116,25 @@ class ChartView @JvmOverloads constructor(
         textSize = 10f * scaledDensity
         typeface = Typeface.DEFAULT_BOLD
         letterSpacing = 0.06f
+        fontFeatureSettings = "tnum"
+    }
+    private val alertLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+        pathEffect = DashPathEffect(floatArrayOf(4f * density, 4f * density), 0f)
+    }
+    private val alertBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#E60C131B")
+        style = Paint.Style.FILL
+    }
+    private val alertBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+    }
+    private val alertTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 9.5f * scaledDensity
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.05f
         fontFeatureSettings = "tnum"
     }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -140,6 +197,7 @@ class ChartView @JvmOverloads constructor(
         val h = if (hours == 3 || hours == 6 || hours == 12) hours else 24
         if (h == windowHours) return
         windowHours = h
+        axisValid = false
         rebuild()
         invalidate()
     }
@@ -152,23 +210,86 @@ class ChartView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** Текущая цена: линия «дотягивается» до неё между обновлениями свечей. */
-    fun setLive(price: Double?) {
-        val now = System.currentTimeMillis() / 1000L
-        if (price == livePrice && now == windowTo) return
-        livePrice = price
-        rebuild()
+    /** Уровни уведомлений «выше» / «ниже» — рисуются пунктиром на графике. */
+    fun setAlertLevels(above: Double?, below: Double?) {
+        if (above == alertAbove && below == alertBelow) return
+        alertAbove = above
+        alertBelow = below
         invalidate()
     }
 
+    /** Текущая цена: линия плавно «дотягивается» до неё между обновлениями свечей. */
+    fun setLive(price: Double?) {
+        val now = System.currentTimeMillis() / 1000L
+        val p = if (price != null && price > 0.0) price else null
+        if (p == liveTarget && now == windowTo) return
+        liveTarget = p
+        val oldAnim = liveAnimator
+        liveAnimator = null
+        oldAnim?.cancel()
+
+        if (p == null) {
+            liveShown = null
+            rebuild()
+            invalidate()
+            return
+        }
+        val from = liveShown
+        val canAnimate = isAttachedToWindow && from != null && from > 0.0 && from != p &&
+            abs(p - from) / from < 0.05
+        if (!canAnimate) {
+            liveShown = p
+            rebuild()
+            invalidate()
+            return
+        }
+        val anim = ValueAnimator.ofFloat(from!!.toFloat(), p.toFloat()).apply {
+            duration = 550L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                liveShown = (it.animatedValue as Float).toDouble()
+                rebuild()
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (liveAnimator === animation) {
+                        liveAnimator = null
+                        liveShown = liveTarget
+                        rebuild()
+                        invalidate()
+                    }
+                }
+            })
+        }
+        liveAnimator = anim
+        anim.start()
+    }
+
     fun clear() {
+        liveAnimator?.cancel()
+        liveAnimator = null
         allPoints = emptyList()
         points = emptyList()
         closeBoundaries = emptyList()
+        zones = emptyList()
         hasData = false
         hasAnyData = false
-        livePrice = null
+        liveTarget = null
+        liveShown = null
+        axisValid = false
         invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        liveAnimator?.cancel()
+        liveAnimator = null
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        axisValid = false
     }
 
     private fun rebuild() {
@@ -176,6 +297,7 @@ class ChartView @JvmOverloads constructor(
         if (allPoints.size < 2) {
             points = emptyList()
             closeBoundaries = emptyList()
+            zones = emptyList()
             hasData = false
             windowFrom = nowSec - windowHours * 3600L
             windowTo = nowSec
@@ -188,7 +310,7 @@ class ChartView @JvmOverloads constructor(
         windowTo = toT
 
         val filtered = allPoints.filter { it.t in fromT..toT }
-        val lp = livePrice
+        val lp = liveShown
         // Дотягиваем линию до текущей цены, только если данные свежие (не «висят» с закрытия)
         val extend = lp != null && lp > 0.0 && (toT - lastCandle.t) in 0..900L
         points = if (extend && lp != null) filtered + CandlePoint(toT, lp, lastCandle.state) else filtered
@@ -206,6 +328,29 @@ class ChartView @JvmOverloads constructor(
             }
         }
         closeBoundaries = bounds.filter { it in fromT..toT }
+
+        // Зоны торговых сессий (pre / rth / after) в пределах окна
+        val z = ArrayList<SessionZone>()
+        val lastState = lastCandle.state?.lowercase(Locale.US)
+        for (i in allPoints.indices) {
+            val cur = allPoints[i]
+            val st = cur.state?.lowercase(Locale.US) ?: continue
+            if (st != "pre" && st != "rth" && st != "after") continue
+            val segStart = max(cur.t, fromT)
+            val defaultEnd = if (i + 1 < allPoints.size) allPoints[i + 1].t else cur.t + 300L
+            val segEnd = min(
+                if (i == allPoints.lastIndex && extend && st == lastState) toT else defaultEnd,
+                toT
+            )
+            if (segEnd <= segStart) continue
+            val lastZ = z.lastOrNull()
+            if (lastZ != null && lastZ.state == st && lastZ.end == segStart) {
+                z[z.size - 1] = lastZ.copy(end = segEnd)
+            } else {
+                z.add(SessionZone(segStart, segEnd, st))
+            }
+        }
+        zones = z
     }
 
     private fun niceStep(raw: Double): Double {
@@ -233,6 +378,16 @@ class ChartView @JvmOverloads constructor(
         return dp
     }
 
+    private fun fmtAlert(v: Double): String {
+        val isInt = abs(v - Math.round(v).toDouble()) < 0.005
+        val nf = NumberFormat.getNumberInstance(Locale("ru")).apply {
+            minimumFractionDigits = if (isInt) 0 else 2
+            maximumFractionDigits = if (isInt) 0 else 2
+            isGroupingUsed = true
+        }
+        return nf.format(v)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -258,27 +413,42 @@ class ChartView @JvmOverloads constructor(
             return
         }
 
-        // --- Шкала цен: динамический шаг, чтобы подписи не наслаивались ---
+        // --- Шкала цен: «круглый» шаг + гистерезис, чтобы ось не дёргалась на каждом тике ---
         val minV = points.minOf { it.close }
         val maxV = points.maxOf { it.close }
-        val rawSpan = maxV - minV
         val plotH = plotBottom - plotTop
-        val targetTicks = (plotH / (32f * density)).toInt().coerceIn(3, 7)
-        val spanForStep = if (rawSpan > 0.0) rawSpan else max(abs(maxV) * 0.002, 1e-6)
-        val step = niceStep(spanForStep * 1.1 / (targetTicks - 1))
-        var kLo = floor(minV / step).toLong()
-        var kHi = ceil(maxV / step).toLong()
-        if (kHi <= kLo) kHi = kLo + 1
-        if (maxV - kHi * step > -step * 0.08) kHi += 1
-        if (kLo * step - minV > -step * 0.08) kLo -= 1
+        val reuseAxis = axisValid && abs(plotH - axisPlotH) < 1f &&
+            minV >= axisLo + axisStep * 0.05 && maxV <= axisHi - axisStep * 0.05 &&
+            (maxV - minV) >= (axisHi - axisLo) * 0.5
+        if (!reuseAxis) {
+            val rawSpan = maxV - minV
+            val targetTicks = (plotH / (32f * density)).toInt().coerceIn(3, 7)
+            val spanForStep = if (rawSpan > 0.0) rawSpan else max(abs(maxV) * 0.002, 1e-6)
+            val step = niceStep(spanForStep * 1.1 / (targetTicks - 1))
+            var kLo = floor(minV / step).toLong()
+            var kHi = ceil(maxV / step).toLong()
+            if (kHi <= kLo) kHi = kLo + 1
+            if (maxV - kHi * step > -step * 0.08) kHi += 1
+            if (kLo * step - minV > -step * 0.08) kLo -= 1
+            axisStep = step
+            axisKLo = kLo
+            axisKHi = kHi
+            axisLo = kLo * step
+            axisHi = kHi * step
+            axisPlotH = plotH
+            axisValid = true
+        }
+        val step = axisStep
+        val kLo = axisKLo
+        val kHi = axisKHi
+        val lo = axisLo
+        val hi = axisHi
         val tickVals = ArrayList<Double>()
         var k = kLo
         while (k <= kHi) {
             tickVals.add(k * step)
             k++
         }
-        val lo = kLo * step
-        val hi = kHi * step
         val dp = decimalsForStep(step)
         val nf = NumberFormat.getNumberInstance(Locale("ru")).apply {
             minimumFractionDigits = dp
@@ -327,6 +497,37 @@ class ChartView @JvmOverloads constructor(
         val lastY = yOf(lastP.close).coerceIn(plotTop, plotBottom)
         val tagTop = (lastY - tagH / 2f).coerceIn(plotTop, (plotBottom - tagH).coerceAtLeast(plotTop))
         val tagCenterY = tagTop + tagH / 2f
+
+        // --- Подложка торговых сессий: пре-маркет / торги / после сессии ---
+        canvas.save()
+        canvas.clipRect(plotLeft, plotTop, plotRight, plotBottom)
+        for (z in zones) {
+            val x1 = xOf(z.start).coerceIn(plotLeft, plotRight)
+            val x2 = xOf(z.end).coerceIn(plotLeft, plotRight)
+            if (x2 - x1 < 1f) continue
+            val zp = when (z.state) {
+                "pre" -> zonePrePaint
+                "rth" -> zoneRthPaint
+                "after" -> zoneAfterPaint
+                else -> continue
+            }
+            canvas.drawRect(x1, plotTop, x2, plotBottom, zp)
+            val label = when (z.state) {
+                "pre" -> "ПРЕ-МАРКЕТ"
+                "rth" -> "ТОРГИ"
+                else -> "ПОСЛЕ СЕССИИ"
+            }
+            zoneTextPaint.color = when (z.state) {
+                "pre" -> Color.argb(150, 143, 182, 232)
+                "rth" -> Color.argb(150, 122, 221, 181)
+                else -> Color.argb(150, 217, 190, 138)
+            }
+            val lw = zoneTextPaint.measureText(label)
+            if (x2 - x1 >= lw + 14f * density) {
+                canvas.drawText(label, x1 + 7f * density, plotTop + 13f * density, zoneTextPaint)
+            }
+        }
+        canvas.restore()
 
         // --- Сектора по времени (6 секторов: 4ч/2ч/1ч/30мин) ---
         val sectorSec = windowHours * 3600L / 6L
@@ -388,6 +589,40 @@ class ChartView @JvmOverloads constructor(
         linePaint.color = lineColor
         canvas.drawPath(linePath, linePaint)
         canvas.restore()
+
+        // --- Уровни уведомлений (выше / ниже) ---
+        val alertLevels = arrayOf(
+            Triple(alertAbove, "ВЫШЕ", Color.parseColor("#34D399")),
+            Triple(alertBelow, "НИЖЕ", Color.parseColor("#FF5D6C"))
+        )
+        for ((lvl, prefix, col) in alertLevels) {
+            if (lvl == null || lvl <= 0.0 || lvl < lo || lvl > hi) continue
+            val ay = yOf(lvl)
+            val ar = Color.red(col)
+            val ag = Color.green(col)
+            val ab = Color.blue(col)
+            alertLinePaint.color = Color.argb(170, ar, ag, ab)
+            canvas.drawLine(plotLeft, ay, plotRight, ay, alertLinePaint)
+
+            val ltxt = prefix + " " + fmtAlert(lvl)
+            val apH = 5f * density
+            val apV = 2.5f * density
+            val afm = alertTextPaint.fontMetrics
+            val aH = (afm.descent - afm.ascent) + apV * 2f
+            val aW = alertTextPaint.measureText(ltxt) + apH * 2f
+            val aLeft = plotLeft + 4f * density
+            val aTop = if (ay - aH - 4f * density >= plotTop) {
+                ay - aH - 4f * density
+            } else {
+                (ay + 4f * density).coerceAtMost((plotBottom - aH).coerceAtLeast(plotTop))
+            }
+            val aRect = RectF(aLeft, aTop, aLeft + aW, aTop + aH)
+            canvas.drawRoundRect(aRect, 4f * density, 4f * density, alertBgPaint)
+            alertBorderPaint.color = Color.argb(150, ar, ag, ab)
+            canvas.drawRoundRect(aRect, 4f * density, 4f * density, alertBorderPaint)
+            alertTextPaint.color = col
+            canvas.drawText(ltxt, aLeft + apH, aTop + apV - afm.ascent, alertTextPaint)
+        }
 
         // --- Пунктирная направляющая от последней точки к шкале ---
         guidePaint.color = Color.argb(70, r, g, b)
