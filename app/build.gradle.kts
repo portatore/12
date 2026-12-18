@@ -11,8 +11,8 @@ android {
         applicationId = "com.weekendindex.nasdaqtv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.8"
+        versionCode = 13
+        versionName = "1.9"
     }
 
     // Стабильная подпись: обновления ставятся поверх старой версии,

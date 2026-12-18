@@ -13,6 +13,7 @@ import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -20,6 +21,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.widget.TextViewCompat
 import com.weekendindex.nasdaqtv.databinding.ActivityMainBinding
 import okhttp3.Call
 import okhttp3.Callback
@@ -49,7 +51,6 @@ class MainActivity : AppCompatActivity() {
 
     private var symbol: String = "nasdaq"
     private var lastFetchSymbol: String = ""
-    private var paused = false
     private var lastQuote: Quote? = null
     private var candles: List<Pair<Long, Double>> = emptyList()
     private var liveAnimator: ValueAnimator? = null
@@ -76,16 +77,13 @@ class MainActivity : AppCompatActivity() {
             val now = Instant.now()
             val timeStr = timeFmtMsk.format(now)
             binding.clockText.text = timeStr
-            binding.clockBigText.text = timeStr
 
             val d = dateFmtMsk.format(now)
                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() }
             binding.dateText.text = d
-            binding.dateBigText.text = d
 
             val ny = "Нью-Йорк: " + timeFmtNy.format(now)
             binding.nyText.text = ny
-            binding.nyBigText.text = ny
 
             updateTimeUi()
             applyDrift()
@@ -110,7 +108,7 @@ class MainActivity : AppCompatActivity() {
     private val slideRunnable = object : Runnable {
         override fun run() {
             val sec = Prefs.slideSec(this@MainActivity)
-            if (!Prefs.skyBg(this@MainActivity) && !paused && sec > 0 && slides.size > 1) {
+            if (!Prefs.skyBg(this@MainActivity) && sec > 0 && slides.size > 1) {
                 nextSlide(animate = true)
             }
             val nextSec = Prefs.slideSec(this@MainActivity).coerceAtLeast(5)
@@ -123,11 +121,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val restoreHeroRunnable = Runnable {
-        binding.heroCard.setBackgroundResource(R.drawable.hero_card_bg)
+        if (!Prefs.priceOnly(this)) binding.heroCard.setBackgroundResource(R.drawable.hero_card_bg)
     }
 
     private val hideChromeRunnable = Runnable {
-        if (Prefs.priceOnly(this)) return@Runnable
         if (binding.bottomBar.visibility == View.VISIBLE) {
             if (binding.bottomBar.hasFocus()) currentFocus?.clearFocus()
             // INVISIBLE, а не GONE: карточки не «прыгают» по высоте, когда панель прячется
@@ -146,8 +143,8 @@ class MainActivity : AppCompatActivity() {
         startAlertService()
 
         binding.btnSettings.setOnClickListener { openSettings() }
-        binding.btnSettingsBig.setOnClickListener { openSettings() }
-        binding.btnPause.setOnClickListener { togglePause() }
+        binding.btnPriceOnly.setOnClickListener { setPriceOnly(true) }
+        binding.btnFullMode.setOnClickListener { setPriceOnly(false) }
         binding.btnRefresh.setOnClickListener {
             fetchCurrent(manual = true)
             fetchCandles()
@@ -183,6 +180,9 @@ class MainActivity : AppCompatActivity() {
         if (!Prefs.priceOnly(this)) {
             binding.btnSettings.requestFocus()
             showChrome()
+        } else {
+            binding.bottomBar.visibility = View.INVISIBLE
+            currentFocus?.clearFocus()
         }
     }
 
@@ -196,23 +196,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadConfig() {
         symbol = Prefs.symbol(this)
-        binding.btnPause.text = if (paused) "Продолжить" else "Пауза фона"
         binding.symbolText.text = symbolDisplayName(symbol)
-        binding.symbolBigText.text = symbolDisplayName(symbol)
         binding.gradientOverlay.visibility = if (Prefs.gradientBg(this)) View.VISIBLE else View.GONE
 
-        // Фон: живое звёздное небо (реальное положение звёзд) или слайд-шоу картинок
+        // Фон: живое звёздное небо (реальное положение звёзд) или слайд-шоу картинок.
+        // Небо не ставится на паузу никогда — вращается по звёздному времени и часовому поясу.
         val sky = Prefs.skyBg(this)
         binding.skyView.visibility = if (sky) View.VISIBLE else View.GONE
-        binding.skyView.setPaused(paused)
         binding.bgImageA.visibility = if (sky) View.GONE else View.VISIBLE
         binding.bgImageB.visibility = if (sky) View.GONE else View.VISIBLE
-        binding.overlay.alpha = if (sky) 0.55f else 1f
 
         val priceOnly = Prefs.priceOnly(this)
-        binding.content.visibility = if (priceOnly) View.GONE else View.VISIBLE
-        binding.priceOnlyContainer.visibility = if (priceOnly) View.VISIBLE else View.GONE
-        binding.btnSettingsBig.visibility = if (priceOnly) View.VISIBLE else View.GONE
+        applyPriceOnly(priceOnly)
 
         // График: диапазон 24/12/6/3 часа
         val chartHours = Prefs.chartHours(this)
@@ -245,13 +240,74 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun togglePause() {
-        paused = !paused
-        binding.btnPause.text = if (paused) "Продолжить" else "Пауза фона"
-        binding.skyView.setPaused(paused)
-        updateSlideLabel()
-        Toast.makeText(this, if (paused) "Смена фона на паузе" else "Смена фона включена", Toast.LENGTH_SHORT).show()
-        restartSlideTimer()
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    /**
+     * Режим «только цена»: все данные полного режима становятся невидимыми (INVISIBLE —
+     * места сохраняются), остаются только часы на прежнем месте и цифры текущей цены.
+     * Звёздное небо остаётся фоном и продолжает вращаться по времени и часовому поясу.
+     */
+    private fun applyPriceOnly(priceOnly: Boolean) {
+        val hidden = if (priceOnly) View.INVISIBLE else View.VISIBLE
+        binding.brandText.visibility = hidden
+        binding.dateText.visibility = hidden
+        binding.nyText.visibility = hidden
+        binding.statusPill.visibility = hidden
+        binding.updatedText.visibility = hidden
+        binding.sessionText.visibility = hidden
+        binding.topDivider.visibility = hidden
+        binding.symbolText.visibility = hidden
+        binding.changesRow.visibility = hidden
+        binding.heroDivider.visibility = hidden
+        binding.rangeHeader.visibility = hidden
+        binding.rangeBar.visibility = hidden
+        binding.minMaxRow.visibility = hidden
+        binding.chartCard.visibility = hidden
+        if (priceOnly) binding.momentumText.visibility = View.GONE
+
+        binding.heroCard.setBackgroundResource(if (priceOnly) 0 else R.drawable.hero_card_bg)
+
+        // Цена: на том же месте, в режиме «только цена» — крупнее
+        val lp = binding.priceText.layoutParams
+        lp.height = dp(if (priceOnly) 132 else 54)
+        binding.priceText.layoutParams = lp
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            binding.priceText,
+            if (priceOnly) 40 else 28,
+            if (priceOnly) 108 else 54,
+            2,
+            TypedValue.COMPLEX_UNIT_SP
+        )
+
+        binding.btnPriceOnly.visibility = if (priceOnly) View.GONE else View.VISIBLE
+        binding.btnFullMode.visibility = if (priceOnly) View.VISIBLE else View.GONE
+        binding.slideText.visibility = if (priceOnly) View.GONE else View.VISIBLE
+        binding.btnSettings.nextFocusRight = if (priceOnly) R.id.btnFullMode else R.id.btnPriceOnly
+        binding.btnFullMode.nextFocusLeft = R.id.btnSettings
+        binding.btnRefresh.nextFocusLeft = if (priceOnly) R.id.btnFullMode else R.id.btnPriceOnly
+        binding.bottomBar.visibility = if (priceOnly) View.INVISIBLE else View.VISIBLE
+
+        val sky = Prefs.skyBg(this)
+        binding.overlay.alpha = when {
+            sky && priceOnly -> 0.42f
+            sky -> 0.55f
+            else -> 1f
+        }
+    }
+
+    private fun setPriceOnly(on: Boolean) {
+        Prefs.setPriceOnly(this, on)
+        applyPriceOnly(on)
+        if (on) {
+            binding.bottomBar.visibility = View.INVISIBLE
+            currentFocus?.clearFocus()
+            Toast.makeText(this, "Только цена • вниз — кнопки", Toast.LENGTH_SHORT).show()
+        } else {
+            binding.bottomBar.visibility = View.VISIBLE
+            binding.btnSettings.requestFocus()
+            showChrome()
+            updateMomentum()
+        }
     }
 
     private fun nextSlide(animate: Boolean) {
@@ -283,13 +339,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSlideLabel() {
         if (Prefs.skyBg(this)) {
-            binding.slideText.text = if (paused) "Фон: звёздное небо [пауза]" else "Фон: звёздное небо"
+            binding.slideText.text = "Фон: звёздное небо"
             return
         }
         val sec = Prefs.slideSec(this)
         val status = when {
             slides.size <= 1 -> ""
-            paused -> " [пауза]"
             sec <= 0 -> " [выкл.]"
             else -> " (каждые ${sec} с)"
         }
@@ -297,10 +352,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showChrome() {
-        if (Prefs.priceOnly(this)) return
-        if (binding.bottomBar.visibility != View.VISIBLE) binding.bottomBar.visibility = View.VISIBLE
+        binding.bottomBar.visibility = View.VISIBLE
         handler.removeCallbacks(hideChromeRunnable)
         handler.postDelayed(hideChromeRunnable, 15_000L)
+        if (Prefs.priceOnly(this)) {
+            binding.btnFullMode.requestFocus()
+        }
     }
 
     private fun effectiveRefreshSec(): Int {
@@ -334,7 +391,6 @@ class MainActivity : AppCompatActivity() {
                 candles = emptyList()
                 binding.chartView.clear()
                 binding.momentumText.visibility = View.GONE
-                binding.momentumBigText.visibility = View.GONE
             }
             fetchCandles()
         }
@@ -423,11 +479,9 @@ class MainActivity : AppCompatActivity() {
 
         val name = q.name.ifBlank { symbolDisplayName(q.symbol.ifBlank { symbol }) }
         binding.symbolText.text = name
-        binding.symbolBigText.text = name
 
         val priceStr = fmtPrice(q.price)
         binding.priceText.text = priceStr
-        binding.priceBigText.text = priceStr
 
         val pct = q.changePct
         val absV = q.changeAbs
@@ -449,27 +503,19 @@ class MainActivity : AppCompatActivity() {
         val pctText = if (pct == null) "—" else arrowFor(pct) + signedPct(pct)
         binding.changePctText.text = pctText
         binding.changePctText.setTextColor(c24)
-        binding.changePctBigText.text = pctText
-        binding.changePctBigText.setTextColor(c24)
 
         val absText = if (absV == null) "—" else signedPoints(absV)
         binding.changeAbsText.text = absText
         binding.changeAbsText.setTextColor(c24)
-        binding.changeAbsBigText.text = absText
-        binding.changeAbsBigText.setTextColor(c24)
 
         // С закрытия: такой же блок — подпись, процент с треугольником, пункты
         val scText = if (sc == null) "—" else arrowFor(sc) + signedPct(sc)
         binding.sinceClosePctText.text = scText
         binding.sinceClosePctText.setTextColor(cSince)
-        binding.sinceCloseBigPctText.text = scText
-        binding.sinceCloseBigPctText.setTextColor(cSince)
 
         val scAbsStr = if (scAbs == null) "—" else signedPoints(scAbs)
         binding.sinceCloseAbsText.text = scAbsStr
         binding.sinceCloseAbsText.setTextColor(cSince)
-        binding.sinceCloseBigAbsText.text = scAbsStr
-        binding.sinceCloseBigAbsText.setTextColor(cSince)
 
         // Диапазон 24ч
         val low = q.low24h
@@ -534,11 +580,9 @@ class MainActivity : AppCompatActivity() {
         val q = lastQuote
         val timeText = quoteTimeText(q)
         binding.updatedText.text = timeText
-        binding.updatedBigText.text = timeText
         val stale = q?.asOf?.let { System.currentTimeMillis() - it > 45_000L } ?: false
         val c = if (stale) color(R.color.warn) else color(R.color.muted)
         binding.updatedText.setTextColor(c)
-        binding.updatedBigText.setTextColor(c)
         binding.sessionText.text = sessionText(q)
 
         val hour = ZonedDateTime.now(mskZone).hour
@@ -567,11 +611,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateMomentum() {
+        if (Prefs.priceOnly(this)) {
+            binding.momentumText.visibility = View.GONE
+            return
+        }
         val list = candles
         val cur = lastQuote?.price ?: list.lastOrNull()?.second
         if (list.size < 2 || cur == null) {
             binding.momentumText.visibility = View.GONE
-            binding.momentumBigText.visibility = View.GONE
             return
         }
         val lastT = list.last().first
@@ -589,7 +636,6 @@ class MainActivity : AppCompatActivity() {
         val h4 = pctAgo(4 * 3600)
         if (h1 == null && h4 == null) {
             binding.momentumText.visibility = View.GONE
-            binding.momentumBigText.visibility = View.GONE
             return
         }
         val sb = SpannableStringBuilder()
@@ -613,8 +659,6 @@ class MainActivity : AppCompatActivity() {
         add("За 4 часа", h4)
         binding.momentumText.text = sb
         binding.momentumText.visibility = View.VISIBLE
-        binding.momentumBigText.text = sb
-        binding.momentumBigText.visibility = View.VISIBLE
     }
 
     private fun arrowFor(v: Double?): String = when {
@@ -651,9 +695,11 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(hideBannerRunnable)
         handler.postDelayed(hideBannerRunnable, 30_000L)
 
-        binding.heroCard.setBackgroundResource(if (up) R.drawable.hero_card_alert_up else R.drawable.hero_card_alert_down)
-        handler.removeCallbacks(restoreHeroRunnable)
-        handler.postDelayed(restoreHeroRunnable, 2500L)
+        if (!Prefs.priceOnly(this)) {
+            binding.heroCard.setBackgroundResource(if (up) R.drawable.hero_card_alert_up else R.drawable.hero_card_alert_down)
+            handler.removeCallbacks(restoreHeroRunnable)
+            handler.postDelayed(restoreHeroRunnable, 2500L)
+        }
 
         Notifier.playTone(this, up)
         Notifier.notifyAlert(this, "Уведомление: $title", events.joinToString(" | ") { it.text })
@@ -683,8 +729,6 @@ class MainActivity : AppCompatActivity() {
         val y = if (px == 0) 0f else (cos(t / 70.0) * px * 0.6).toFloat()
         binding.content.translationX = x
         binding.content.translationY = y
-        binding.priceOnlyContainer.translationX = x
-        binding.priceOnlyContainer.translationY = y
     }
 
     private fun fmtPrice(v: Double?): String {
@@ -727,22 +771,26 @@ class MainActivity : AppCompatActivity() {
         if (!priceOnly) showChrome()
         return when (keyCode) {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                if (Prefs.skyBg(this)) return true
-                if (!priceOnly && (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton)) {
+                if (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton) {
                     return super.onKeyDown(keyCode, event)
                 }
+                if (Prefs.skyBg(this)) return true
                 nextSlide(true); restartSlideTimer(); true
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                if (Prefs.skyBg(this)) return true
-                if (!priceOnly && (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton)) {
+                if (currentFocus is android.widget.Button || currentFocus is android.widget.ImageButton) {
                     return super.onKeyDown(keyCode, event)
                 }
+                if (Prefs.skyBg(this)) return true
                 prevSlide(true); restartSlideTimer(); true
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (priceOnly) {
-                    if (currentFocus !== binding.btnSettingsBig) binding.btnSettingsBig.requestFocus()
+                    if (binding.bottomBar.visibility != View.VISIBLE) {
+                        showChrome()
+                    } else if (currentFocus !is android.widget.Button) {
+                        binding.btnFullMode.requestFocus()
+                    }
                     true
                 } else if (binding.bottomBar.visibility != View.VISIBLE) {
                     showChrome()
@@ -755,8 +803,22 @@ class MainActivity : AppCompatActivity() {
                     super.onKeyDown(keyCode, event)
                 }
             }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (priceOnly && binding.bottomBar.visibility == View.VISIBLE) {
+                    currentFocus?.clearFocus()
+                    binding.bottomBar.visibility = View.INVISIBLE
+                    handler.removeCallbacks(hideChromeRunnable)
+                    true
+                } else super.onKeyDown(keyCode, event)
+            }
+            KeyEvent.KEYCODE_BACK -> {
+                if (priceOnly) {
+                    setPriceOnly(false)
+                    true
+                } else super.onKeyDown(keyCode, event)
+            }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                togglePause(); true
+                setPriceOnly(!priceOnly); true
             }
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> {
                 openSettings(); true

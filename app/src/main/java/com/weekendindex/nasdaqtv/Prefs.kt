@@ -41,7 +41,7 @@ object Prefs {
     fun gradientBg(ctx: Context): Boolean = sp(ctx).getBoolean("gradient_bg", true)
     fun setGradientBg(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("gradient_bg", v).apply()
 
-    // Режим «только цена»: крупная цена и часы.
+    // Режим «только цена»: крупная цена и часы, остальные данные скрыты.
     fun priceOnly(ctx: Context): Boolean = sp(ctx).getBoolean("price_only", false)
     fun setPriceOnly(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("price_only", v).apply()
 

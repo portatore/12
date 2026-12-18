@@ -127,7 +127,7 @@
                 android:paddingEnd="10dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="4dp"
-                android:text="Режим «только цена» (крупная цена и часы)"
+                android:text="Режим «только цена» (только часы и цена, остальное скрыто)"
                 android:textColor="#E4ECF3"
                 android:textSize="18sp"
                 android:nextFocusUp="@id/checkSky"

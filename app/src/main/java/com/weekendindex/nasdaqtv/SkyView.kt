@@ -47,9 +47,6 @@ class SkyView @JvmOverloads constructor(
     private val handler = Handler(Looper.getMainLooper())
 
     private var attached = false
-    private var paused = false
-    private var timeOffsetMs = 0L
-    private var pauseStartedMs = 0L
 
     private var loaded = false
     private var groups: Array<StarGroup> = emptyArray()
@@ -131,27 +128,10 @@ class SkyView @JvmOverloads constructor(
     private val ticker = object : Runnable {
         override fun run() {
             if (!attached) return
-            if (visibility == VISIBLE && !paused) tickNow()
+            if (visibility == VISIBLE) tickNow()
             handler.postDelayed(this, 1000L)
         }
     }
-
-    fun setPaused(value: Boolean) {
-        if (value == paused) return
-        val now = System.currentTimeMillis()
-        if (value) {
-            pauseStartedMs = now
-        } else if (pauseStartedMs > 0L) {
-            timeOffsetMs += now - pauseStartedMs
-            pauseStartedMs = 0L
-        }
-        paused = value
-        if (!paused) tickNow()
-    }
-
-    private fun effectiveNow(): Long =
-        if (paused && pauseStartedMs > 0L) pauseStartedMs - timeOffsetMs
-        else System.currentTimeMillis() - timeOffsetMs
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -189,7 +169,7 @@ class SkyView @JvmOverloads constructor(
     private fun tickNow() {
         if (visibility != VISIBLE) return
         if (!loaded) ensureLoaded()
-        val now = effectiveNow()
+        val now = System.currentTimeMillis()
         updateCamera(now)
         val sec = now / 1000L
         if (!glowReady || abs(sec - lastGlowSec) >= 12L) {
@@ -420,7 +400,7 @@ class SkyView @JvmOverloads constructor(
         }
         if (!loaded) ensureLoaded()
         if (!glowReady) {
-            val now = effectiveNow()
+            val now = System.currentTimeMillis()
             updateCamera(now)
             rebuildGlow()
             lastGlowSec = now / 1000L
