@@ -10,17 +10,22 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import android.view.View
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
@@ -29,6 +34,9 @@ import kotlin.math.tan
  * Живое звёздное небо: реальное положение звёзд на текущий момент.
  * - Каталог 118 216 звёзд до 13,8-й величины (assets/stars_full.bin, на основе HYG / d3-celestial)
  *   + линии созвездий (assets/const_lines.dat).
+ * - 110 объектов Мессье (assets/messier.dat), подписи 88 созвездий (assets/constellations.dat),
+ *   пять видимых невооружённым глазом планет (Меркурий, Венера, Марс, Юпитер, Сатурн) —
+ *   их положение пересчитывается по орбитальным элементам на текущий день.
  * - Местное звёздное время = гринвичское звёздное время (по UTC) + долгота наблюдателя.
  *   Наблюдатель определяется по часовому поясу устройства (для России — координаты
  *   соответствующего часового пояса; для МСК это Москва, 55.75° с.ш., 37.62° в.д.).
@@ -46,6 +54,26 @@ class SkyView @JvmOverloads constructor(
         val screen = FloatArray(count * 2)
     }
 
+    // Объект Мессье / глубокого космоса
+    private class Dso(
+        val x: Float, val y: Float, val z: Float,
+        val mag: Float,
+        val typeCls: Int,          // 0 галактика, 1 туманность, 2 планетарная, 3 остаток сверхновой, 4 рассеянное, 5 шаровое
+        val majorRad: Float, val minorRad: Float,
+        val angle: Float,
+        val label: String,
+        val showLabel: Boolean
+    )
+
+    // Подпись созвездия (центр по линиям созвездия)
+    private class ConstLabel(val x: Float, val y: Float, val z: Float, val name: String)
+
+    // Планета (геоцентрическое направление на текущий день)
+    private class Planet(
+        val x: Float, val y: Float, val z: Float,
+        val name: String, val r: Int, val g: Int, val b: Int, val radiusDp: Float
+    )
+
     private val density = resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
 
@@ -58,6 +86,45 @@ class SkyView @JvmOverloads constructor(
     private var brightColor = IntArray(0)
     private var lineA = FloatArray(0)       // x,y,z начала отрезков созвездий
     private var lineB = FloatArray(0)
+
+    private var dsoList: Array<Dso> = emptyArray()
+    private var constList: Array<ConstLabel> = emptyArray()
+    private var planets: Array<Planet> = emptyArray()
+    private var planetDay = Long.MIN_VALUE
+    private val fuzzTex: Array<Bitmap?> = arrayOfNulls(6)
+    private val fuzzPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val tmpRect = RectF()
+    private val tmpRing = RectF()
+    private val labelScratch = RectF()
+    private val tmpPt = FloatArray(2)
+    private val labelBoxes = ArrayList<RectF>()
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.15f * density
+    }
+    private val planetHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val planetCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val messierLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = 9.5f * density
+        letterSpacing = 0.04f
+        color = Color.argb(205, 206, 222, 240)
+        setShadowLayer(3.5f * density, 0f, 1.2f * density, Color.argb(220, 0, 0, 0))
+    }
+    private val constellationLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = 10.5f * density
+        letterSpacing = 0.16f
+        textAlign = Paint.Align.CENTER
+        color = Color.argb(112, 166, 192, 226)
+        setShadowLayer(3f * density, 0f, 1f * density, Color.argb(170, 0, 0, 0))
+    }
+    private val planetLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        textSize = 11.5f * density
+        letterSpacing = 0.12f
+        setShadowLayer(4f * density, 0f, 1.2f * density, Color.argb(220, 0, 0, 0))
+    }
 
     private val tanHalfH = tan(Math.toRadians(52.0)).toFloat() // горизонтальный обзор ~104°
     private val cameraAlt0 = Math.toRadians(36.0)              // центр взгляда: юг, 36° над горизонтом
@@ -175,6 +242,7 @@ class SkyView @JvmOverloads constructor(
         if (!loaded) ensureLoaded()
         val now = System.currentTimeMillis()
         updateCamera(now)
+        updatePlanets(now)
         val sec = now / 1000L
         if (!glowReady || abs(sec - lastGlowSec) >= 12L) {
             rebuildGlow()
@@ -272,6 +340,348 @@ class SkyView @JvmOverloads constructor(
         }
         lineA = a.toFloatArray()
         lineB = b.toFloatArray()
+
+        // Объекты Мессье: ra°|dec°|mag|тип|большая ось'|малая ось'|угол|подпись
+        val ds = ArrayList<Dso>()
+        try {
+            context.assets.open("messier.dat").bufferedReader(Charsets.UTF_8).useLines { seq ->
+                seq.forEach { raw ->
+                    val line = raw.trim()
+                    if (line.isEmpty()) return@forEach
+                    val p = line.split('|')
+                    if (p.size < 8) return@forEach
+                    val eq = eqUnit(p[0].toDouble(), p[1].toDouble())
+                    val typeCls = when (p[3].trim()) {
+                        "s", "e", "i" -> 0                  // галактики
+                        "sfr", "rn" -> 1                    // эмиссионные туманности
+                        "pn" -> 2                           // планетарные туманности
+                        "snr" -> 3                          // остатки сверхновых
+                        "oc", "pos" -> 4                    // рассеянные скопления и звёздные облака
+                        "gc" -> 5                           // шаровые скопления
+                        else -> 4
+                    }
+                    ds.add(
+                        Dso(
+                            eq[0], eq[1], eq[2],
+                            p[2].toFloat(), typeCls,
+                            p[4].toFloat(), p[5].toFloat(), p[6].toFloat(),
+                            p[7].trim(), true
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        // Сначала подписываем именованные объекты (М31, М42, М45...), затем остальные по яркости
+        dsoList = ds.sortedWith(compareBy<Dso>({ if (it.label.contains("·")) 0 else 1 }, { it.mag })).toTypedArray()
+
+        // Центры созвездий: ra°|dec°|название
+        val cs = ArrayList<ConstLabel>()
+        try {
+            context.assets.open("constellations.dat").bufferedReader(Charsets.UTF_8).useLines { seq ->
+                seq.forEach { raw ->
+                    val line = raw.trim()
+                    if (line.isEmpty()) return@forEach
+                    val p = line.split('|')
+                    if (p.size < 3) return@forEach
+                    val eq = eqUnit(p[0].toDouble(), p[1].toDouble())
+                    cs.add(ConstLabel(eq[0], eq[1], eq[2], p[2].trim()))
+                }
+            }
+        } catch (_: Exception) {
+        }
+        constList = cs.toTypedArray()
+    }
+
+    /** Проекция направления на экран; true, если объект над горизонтом и перед камерой. tmpPt = (x, y). */
+    private fun project(vx: Float, vy: Float, vz: Float, cw: Float, ch: Float, focal: Float): Boolean {
+        if (vx * zenithEq[0] + vy * zenithEq[1] + vz * zenithEq[2] <= 0.012f) return false
+        val zc = vx * fwdEq[0] + vy * fwdEq[1] + vz * fwdEq[2]
+        if (zc <= 0.1f) return false
+        val xc = vx * rightEq[0] + vy * rightEq[1] + vz * rightEq[2]
+        val yc = vx * upEq[0] + vy * upEq[1] + vz * upEq[2]
+        tmpPt[0] = cw + xc / zc * focal
+        tmpPt[1] = ch - yc / zc * focal
+        return true
+    }
+
+    private fun dsoMajorPx(d: Dso, focal: Float): Float {
+        val minR = when (d.typeCls) {
+            0 -> 5.0f
+            1 -> 5.5f
+            2 -> 4.0f
+            3 -> 4.5f
+            4 -> 4.5f
+            else -> 5.0f
+        } * density
+        val majPx = tan(Math.toRadians(d.majorRad / 120.0)).toFloat() * focal
+        return max(majPx, minR)
+    }
+
+    private fun dsoRatio(d: Dso): Float {
+        if (d.majorRad <= 0f) return 1f
+        val r = d.minorRad / d.majorRad
+        return when (d.typeCls) {
+            0 -> r.coerceIn(0.36f, 1f)
+            1 -> r.coerceIn(0.65f, 1f)
+            else -> 1f
+        }
+    }
+
+    /** Мягкое пятно объекта: 0 галактика, 1 туманность, 2 планетарная, 3 остаток сверхновой, 4 рассеянное, 5 шаровое. */
+    private fun fuzzTexFor(kind: Int): Bitmap {
+        fuzzTex[kind]?.let { return it }
+        val size = 96
+        val px = IntArray(size * size)
+        var seed = 0x2545F491L + kind * 7919L
+        fun rnd(): Float {
+            seed = seed * 6364136223846793005L + 1442695040888963407L
+            return ((seed ushr 40) and 0xFFFFFF).toFloat() / 16777215f
+        }
+        // Сгустки для туманностей
+        val blobs = Array(10) {
+            floatArrayOf(rnd() * 1.1f - 0.55f, rnd() * 1.1f - 0.55f, 0.15f + rnd() * 0.24f, rnd())
+        }
+        // Звёздочки для скоплений (нормальное распределение вокруг центра)
+        val dots = Array(95) {
+            fun g(): Float = ((rnd() + rnd() + rnd()) / 1.5f - 1f) * 0.95f
+            floatArrayOf(g(), g(), 0.030f + rnd() * 0.045f, rnd())
+        }
+        var idx = 0
+        for (py in 0 until size) {
+            val y = (py + 0.5f) / size * 2f - 1f
+            for (pX in 0 until size) {
+                val x = (pX + 0.5f) / size * 2f - 1f
+                val d = sqrt(x * x + y * y)
+                val tEdge = ((1f - d) / 0.3f).coerceIn(0f, 1f)
+                val edge = tEdge * tEdge * (3f - 2f * tEdge)
+                var a = 0f
+                var r = 0f
+                var g = 0f
+                var b = 0f
+                when (kind) {
+                    0 -> { // Галактика: яркое тёплое ядро и голубовато-белый диск
+                        val disc = exp(-d * 2.7f)
+                        val core = exp(-(d / 0.15f) * (d / 0.15f))
+                        val ang = atan2(y, x)
+                        val arms = 0.82f + 0.18f * sin(ang * 2f + d * 9f)
+                        a = (disc * 0.40f * arms + core * 0.85f) * edge
+                        val k = (core * 0.85f / (disc * 0.40f + core * 0.85f + 1e-4f)).coerceIn(0f, 1f)
+                        r = 196f + 59f * k
+                        g = 216f + 33f * k
+                        b = 255f - 20f * k
+                    }
+                    1 -> { // Эмиссионная туманность: розовые и бирюзовые облака с тёмными прожилками
+                        var sum = 0f
+                        var rr = 0f
+                        var gg = 0f
+                        var bb = 0f
+                        for (bl in blobs) {
+                            val dx = x - bl[0]
+                            val dy = y - bl[1]
+                            val sg = bl[2]
+                            val wgt = exp(-(dx * dx + dy * dy) / (sg * sg))
+                            val hue = bl[3]
+                            if (hue < 0.58f) {
+                                rr += wgt * 255f; gg += wgt * 104f; bb += wgt * 172f
+                            } else {
+                                rr += wgt * 112f; gg += wgt * 208f; bb += wgt * 226f
+                            }
+                            sum += wgt
+                        }
+                        val laneArg = (x * 0.72f + y * 0.48f) / 0.13f
+                        sum *= 1f - 0.42f * exp(-laneArg * laneArg)
+                        if (sum > 0.004f) {
+                            a = (sum * 0.56f).coerceAtMost(0.95f) * edge
+                            r = rr / sum * 1.08f
+                            g = gg / sum * 1.08f
+                            b = bb / sum * 1.08f
+                        }
+                    }
+                    2 -> { // Планетарная туманность: бирюзовое кольцо с голубым просветом
+                        val ang = atan2(y, x)
+                        val ring = exp(-((d - 0.52f) / 0.17f) * ((d - 0.52f) / 0.17f)) *
+                            (0.86f + 0.14f * sin(ang * 3f + 1f))
+                        val inner = 0.22f * exp(-(d / 0.27f) * (d / 0.27f))
+                        a = (ring * 0.82f + inner) * edge
+                        val k = (inner / (ring * 0.82f + inner + 1e-4f)).coerceIn(0f, 1f)
+                        r = 126f + 52f * k
+                        g = 234f - 22f * k
+                        b = 204f + 48f * k
+                    }
+                    3 -> { // Остаток сверхновой: волокнистая оболочка
+                        val ang = atan2(y, x)
+                        val rad = 0.38f + 0.06f * sin(ang * 3f + 0.4f) + 0.04f * sin(ang * 5f + 1.7f)
+                        val ring = exp(-((d - rad) / 0.16f) * ((d - rad) / 0.16f)) *
+                            (0.8f + 0.2f * sin(ang * 7f + d * 10f))
+                        val fill = 0.18f * exp(-(d / 0.42f) * (d / 0.42f))
+                        a = (ring * 0.76f + fill) * edge
+                        val k = (fill / (ring * 0.76f + fill + 1e-4f)).coerceIn(0f, 1f)
+                        r = 246f - 44f * k
+                        g = 172f + 46f * k
+                        b = 184f + 56f * k
+                    }
+                    4 -> { // Рассеянное скопление: россыпь голубовато-белых звёзд
+                        var sum = 0.10f * exp(-(d / 0.5f) * (d / 0.5f))
+                        var rr = sum * 190f
+                        var gg = sum * 214f
+                        var bb = sum * 255f
+                        for (dt in dots) {
+                            val dx = x - dt[0]
+                            val dy = y - dt[1]
+                            val sg = dt[2]
+                            val wgt = exp(-(dx * dx + dy * dy) / (sg * sg))
+                            if (wgt > 0.002f) {
+                                if (dt[3] < 0.72f) {
+                                    rr += wgt * 228f; gg += wgt * 238f; bb += wgt * 255f
+                                } else {
+                                    rr += wgt * 255f; gg += wgt * 234f; bb += wgt * 206f
+                                }
+                                sum += wgt
+                            }
+                        }
+                        a = sum.coerceAtMost(1f) * edge
+                        r = rr / sum.coerceAtLeast(1e-3f)
+                        g = gg / sum.coerceAtLeast(1e-3f)
+                        b = bb / sum.coerceAtLeast(1e-3f)
+                    }
+                    else -> { // Шаровое скопление: плотное ядро и звёздная вуаль
+                        val core = exp(-(d / 0.20f) * (d / 0.20f))
+                        val halo = exp(-(d / 0.50f) * (d / 0.50f))
+                        var sum = core * 0.86f + halo * 0.40f
+                        var rr = sum * 255f
+                        var gg = sum * 244f
+                        var bb = sum * 224f
+                        for (dt in dots) {
+                            val dx = x - dt[0] * 0.55f
+                            val dy = y - dt[1] * 0.55f
+                            val sg = dt[2] * 0.9f
+                            val wgt = exp(-(dx * dx + dy * dy) / (sg * sg))
+                            if (wgt > 0.01f) {
+                                rr += wgt * 250f; gg += wgt * 242f; bb += wgt * 228f
+                                sum += wgt
+                            }
+                        }
+                        a = sum.coerceAtMost(1f) * edge
+                        r = rr / sum.coerceAtLeast(1e-3f)
+                        g = gg / sum.coerceAtLeast(1e-3f)
+                        b = bb / sum.coerceAtLeast(1e-3f)
+                    }
+                }
+                px[idx++] = if (a < 0.004f) 0 else Color.argb(
+                    (a * 255f).toInt().coerceIn(0, 255),
+                    r.toInt().coerceIn(0, 255),
+                    g.toInt().coerceIn(0, 255),
+                    b.toInt().coerceIn(0, 255)
+                )
+            }
+        }
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(px, 0, size, 0, 0, size, size)
+        fuzzTex[kind] = bmp
+        return bmp
+    }
+
+    /** Положения пяти видимых планет на текущий день (геоцентрические единичные векторы, J2000). */
+    private fun updatePlanets(nowMs: Long) {
+        val day = nowMs / 86400000L
+        if (day == planetDay) return
+        planetDay = day
+        val d = nowMs / 86400000.0 + 2440587.5 - 2451543.5
+        val wS = Math.toRadians(282.9404 + 4.70935E-5 * d)
+        val eS = 0.016709 - 1.151E-9 * d
+        val mS = Math.toRadians(((356.0470 + 0.9856002585 * d) % 360.0 + 360.0) % 360.0)
+        var eSAn = mS + eS * sin(mS) * (1.0 + eS * cos(mS))
+        repeat(8) {
+            eSAn -= (eSAn - eS * sin(eSAn) - mS) / (1.0 - eS * cos(eSAn))
+        }
+        val xvS = cos(eSAn) - eS
+        val yvS = sqrt(1.0 - eS * eS) * sin(eSAn)
+        val lonS = Math.atan2(yvS, xvS) + wS
+        val rS = sqrt(xvS * xvS + yvS * yvS)
+        val xs = rS * cos(lonS)
+        val ys = rS * sin(lonS)
+        val ecl = Math.toRadians(23.4393 - 3.563E-7 * d)
+        val cosEcl = cos(ecl)
+        val sinEcl = sin(ecl)
+
+        // N, N', i, i', w, w', a, e, e', M, M' (градусы и доли за сутки от 2000-01-00.0)
+        val names = arrayOf("Меркурий", "Венера", "Марс", "Юпитер", "Сатурн")
+        val orbits = arrayOf(
+            doubleArrayOf(48.3313, 3.24587E-5, 7.0047, 5.00E-8, 29.1241, 1.01444E-5, 0.387098, 0.205635, 5.59E-10, 168.6562, 4.0923344368),
+            doubleArrayOf(76.6799, 2.46590E-5, 3.3946, 2.75E-8, 54.8910, 1.38374E-5, 0.723330, 0.006773, -1.302E-9, 48.0052, 1.6021302244),
+            doubleArrayOf(49.5574, 2.11081E-5, 1.8497, -1.78E-8, 286.5016, 2.92961E-5, 1.523688, 0.093405, 2.516E-9, 18.6021, 0.5240207766),
+            doubleArrayOf(100.4542, 2.76854E-5, 1.3030, -1.557E-7, 273.8777, 1.64505E-5, 5.20256, 0.048498, 4.469E-9, 19.8950, 0.0830853001),
+            doubleArrayOf(113.6634, 2.38980E-5, 2.4886, -1.081E-7, 339.3939, 2.97661E-5, 9.55475, 0.055546, -9.499E-9, 316.9670, 0.0334442282)
+        )
+        val out = ArrayList<Planet>()
+        for (k in orbits.indices) {
+            val el = orbits[k]
+            val name = names[k]
+            val nNode = Math.toRadians(el[0] + el[1] * d)
+            val inc = Math.toRadians(el[2] + el[3] * d)
+            val w = Math.toRadians(el[4] + el[5] * d)
+            val a = el[6]
+            val e = el[7] + el[8] * d
+            val m = Math.toRadians(((el[9] + el[10] * d) % 360.0 + 360.0) % 360.0)
+            var eAn = m + e * sin(m) * (1.0 + e * cos(m))
+            repeat(8) {
+                eAn -= (eAn - e * sin(eAn) - m) / (1.0 - e * cos(eAn))
+            }
+            val xv = a * (cos(eAn) - e)
+            val yv = a * sqrt(1.0 - e * e) * sin(eAn)
+            val vw = Math.atan2(yv, xv) + w
+            val rr = sqrt(xv * xv + yv * yv)
+            val cN = cos(nNode); val sN = sin(nNode)
+            val cV = cos(vw); val sV = sin(vw)
+            val ci = cos(inc); val si = sin(inc)
+            val xh = rr * (cN * cV - sN * sV * ci)
+            val yh = rr * (sN * cV + cN * sV * ci)
+            val zh = rr * sV * si
+            val xg = xh + xs
+            val yg = yh + ys
+            val zg = zh
+            val xe = xg
+            val ye = yg * cosEcl - zg * sinEcl
+            val ze = yg * sinEcl + zg * cosEcl
+            val len = sqrt(xe * xe + ye * ye + ze * ze)
+            if (len < 1e-9) continue
+            val r: Int; val g: Int; val b: Int; val rad: Float
+            when (k) {
+                0 -> { r = 208; g = 204; b = 198; rad = 1.6f }
+                1 -> { r = 255; g = 246; b = 220; rad = 3.1f }
+                2 -> { r = 255; g = 138; b = 88; rad = 2.5f }
+                3 -> { r = 246; g = 226; b = 190; rad = 3.3f }
+                else -> { r = 240; g = 216; b = 160; rad = 2.7f }
+            }
+            out.add(Planet((xe / len).toFloat(), (ye / len).toFloat(), (ze / len).toFloat(), name, r, g, b, rad))
+        }
+        planets = out.toTypedArray()
+    }
+
+    /** Подпись с проверкой границ экрана и пересечений с уже размещёнными подписями. */
+    private fun tryDrawLabel(
+        canvas: Canvas, text: String, tx: Float, baseline: Float, paint: Paint,
+        w: Float, h: Float, margin: Float, pad: Float, force: Boolean
+    ): Boolean {
+        val tw = paint.measureText(text)
+        val fs = paint.textSize
+        val left = when (paint.textAlign) {
+            Paint.Align.CENTER -> tx - tw * 0.5f
+            Paint.Align.RIGHT -> tx - tw
+            else -> tx
+        }
+        val b = labelScratch
+        b.set(left - pad, baseline - fs * 0.90f - pad, left + tw + pad, baseline + fs * 0.30f + pad)
+        if (!force) {
+            if (b.left < margin || b.right > w - margin || b.top < margin || b.bottom > h - margin) return false
+            for (o in labelBoxes) {
+                if (b.left < o.right && b.right > o.left && b.top < o.bottom && b.bottom > o.top) return false
+            }
+        }
+        canvas.drawText(text, tx, baseline, paint)
+        labelBoxes.add(RectF(b))
+        return true
     }
 
     private fun addVec(out: ArrayList<Float>, raDeg: Float, decDeg: Float) {
@@ -517,6 +927,105 @@ class SkyView @JvmOverloads constructor(
             canvas.drawCircle(sx, sy, rr * 2.0f, brightHaloPaint)
             brightCorePaint.color = Color.argb(255, c[0], c[1], c[2])
             canvas.drawCircle(sx, sy, rr, brightCorePaint)
+        }
+
+        // 6. Объекты Мессье: галактики, туманности, скопления (мягкие спрайты, повёрнутые по позиционному углу)
+        for (d in dsoList) {
+            if (!project(d.x, d.y, d.z, cw, ch, focal)) continue
+            val sx = tmpPt[0]
+            val sy = tmpPt[1]
+            var rmaj = dsoMajorPx(d, focal)
+            val cap = w * 0.22f
+            if (rmaj > cap) rmaj = cap
+            val rmin = rmaj * dsoRatio(d)
+            if (sx < -rmaj * 1.5f || sx > w + rmaj * 1.5f || sy < -rmaj * 1.5f || sy > h + rmaj * 1.5f) continue
+            val bf = when {
+                d.mag <= 4f -> 1f
+                d.mag <= 6f -> 0.9f
+                d.mag <= 8f -> 0.78f
+                else -> 0.62f
+            }
+            fuzzPaint.alpha = (255f * bf).toInt()
+            canvas.save()
+            canvas.translate(sx, sy)
+            canvas.rotate(-d.angle)
+            tmpRect.set(-rmaj, -rmin, rmaj, rmin)
+            canvas.drawBitmap(fuzzTexFor(d.typeCls), null, tmpRect, fuzzPaint)
+            canvas.restore()
+        }
+
+        // 7. Планеты (Меркурий, Венера, Марс, Юпитер, Сатурн) — положение на текущий день
+        updatePlanets(System.currentTimeMillis())
+        for (p in planets) {
+            if (!project(p.x, p.y, p.z, cw, ch, focal)) continue
+            val sx = tmpPt[0]
+            val sy = tmpPt[1]
+            val rad = p.radiusDp * density * 1.25f
+            if (sx < -rad * 6f || sx > w + rad * 6f || sy < -rad * 6f || sy > h + rad * 6f) continue
+            planetHaloPaint.color = Color.argb(26, p.r, p.g, p.b)
+            canvas.drawCircle(sx, sy, rad * 4.2f, planetHaloPaint)
+            planetHaloPaint.color = Color.argb(64, p.r, p.g, p.b)
+            canvas.drawCircle(sx, sy, rad * 2.1f, planetHaloPaint)
+            if (p.name == "Сатурн") {
+                canvas.save()
+                canvas.translate(sx, sy)
+                canvas.rotate(-22f)
+                ringPaint.color = Color.argb(195, p.r, p.g, p.b)
+                tmpRing.set(-rad * 2.3f, -rad * 0.62f, rad * 2.3f, rad * 0.62f)
+                canvas.drawOval(tmpRing, ringPaint)
+                canvas.restore()
+            }
+            planetCorePaint.color = Color.argb(255, p.r, p.g, p.b)
+            canvas.drawCircle(sx, sy, rad, planetCorePaint)
+            planetCorePaint.color = Color.argb(110, 255, 255, 255)
+            canvas.drawCircle(sx - rad * 0.28f, sy - rad * 0.28f, rad * 0.42f, planetCorePaint)
+        }
+
+        // 8. Подписи: планеты (всегда), Мессье, созвездия — с защитой от наложений
+        labelBoxes.clear()
+        val margin = 8f * density
+        // 8a. Планеты
+        planetLabelPaint.textAlign = Paint.Align.LEFT
+        for (p in planets) {
+            if (!project(p.x, p.y, p.z, cw, ch, focal)) continue
+            val sx = tmpPt[0]
+            val sy = tmpPt[1]
+            if (sx < -20f || sx > w + 20f || sy < -20f || sy > h + 20f) continue
+            val rad = max(p.radiusDp * density * 1.25f, 5f * density)
+            planetLabelPaint.color = Color.argb(
+                240, min(255, p.r + 12), min(255, p.g + 12), min(255, p.b + 12)
+            )
+            val tx = sx + rad + 4f * density
+            val ty = sy - rad * 0.55f
+            tryDrawLabel(canvas, p.name, tx, ty, planetLabelPaint, w, h, margin, 3f * density, true)
+        }
+        // 8b. Объекты Мессье (не более 16 подписей одновременно, именованные в приоритете)
+        messierLabelPaint.textAlign = Paint.Align.LEFT
+        var dsoShown = 0
+        for (d in dsoList) {
+            if (!d.showLabel) continue
+            if (!project(d.x, d.y, d.z, cw, ch, focal)) continue
+            val sx = tmpPt[0]
+            val sy = tmpPt[1]
+            if (sx < 10f || sx > w - 30f || sy < 16f || sy > h - 16f) continue
+            val rmaj = dsoMajorPx(d, focal).coerceAtMost(w * 0.22f)
+            val tx = sx + rmaj + 4f * density
+            val ty = sy + messierLabelPaint.textSize * 0.34f
+            if (tryDrawLabel(canvas, d.label, tx, ty, messierLabelPaint, w, h, margin, 3f * density, false)) {
+                dsoShown++
+                if (dsoShown >= 16) break
+            }
+        }
+        // 8c. Созвездия (лёгкие, разреженные подписи)
+        for (c in constList) {
+            if (!project(c.x, c.y, c.z, cw, ch, focal)) continue
+            val sx = tmpPt[0]
+            val sy = tmpPt[1]
+            if (sx < 40f * density || sx > w - 40f * density || sy < 14f * density || sy > h - 14f * density) continue
+            tryDrawLabel(
+                canvas, c.name, sx, sy + constellationLabelPaint.textSize * 0.35f,
+                constellationLabelPaint, w, h, margin, 4f * density, false
+            )
         }
     }
 }
