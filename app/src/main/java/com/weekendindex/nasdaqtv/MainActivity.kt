@@ -282,9 +282,9 @@ class MainActivity : AppCompatActivity() {
         binding.btnPriceOnly.visibility = if (priceOnly) View.GONE else View.VISIBLE
         binding.btnFullMode.visibility = if (priceOnly) View.VISIBLE else View.GONE
         binding.slideText.visibility = if (priceOnly) View.GONE else View.VISIBLE
-        binding.btnSettings.nextFocusRight = if (priceOnly) R.id.btnFullMode else R.id.btnPriceOnly
-        binding.btnFullMode.nextFocusLeft = R.id.btnSettings
-        binding.btnRefresh.nextFocusLeft = if (priceOnly) R.id.btnFullMode else R.id.btnPriceOnly
+        binding.btnSettings.setNextFocusRightId(if (priceOnly) R.id.btnFullMode else R.id.btnPriceOnly)
+        binding.btnFullMode.setNextFocusLeftId(R.id.btnSettings)
+        binding.btnRefresh.setNextFocusLeftId(if (priceOnly) R.id.btnFullMode else R.id.btnPriceOnly)
         binding.bottomBar.visibility = if (priceOnly) View.INVISIBLE else View.VISIBLE
 
         val sky = Prefs.skyBg(this)
