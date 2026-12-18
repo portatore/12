@@ -191,7 +191,7 @@ class ChartView @JvmOverloads constructor(
         val lp = livePrice
         // Дотягиваем линию до текущей цены, только если данные свежие (не «висят» с закрытия)
         val extend = lp != null && lp > 0.0 && (toT - lastCandle.t) in 0..900L
-        points = if (extend) filtered + CandlePoint(toT, lp, lastCandle.state) else filtered
+        points = if (extend && lp != null) filtered + CandlePoint(toT, lp, lastCandle.state) else filtered
         hasData = points.size >= 2
         up = if (points.size >= 2) points.last().close >= points.first().close else true
 
