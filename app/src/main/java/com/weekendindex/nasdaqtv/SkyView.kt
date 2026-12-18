@@ -180,7 +180,7 @@ class SkyView @JvmOverloads constructor(
         )
         horizonPaint.shader = RadialGradient(
             w * 0.5f, h * 1.06f, h * 0.66f,
-            intArrayOf(Color.argb(84, 62, 96, 140), Color.argb(0, 0, 0, 0)),
+            intArrayOf(Color.argb(64, 60, 92, 138), Color.argb(0, 0, 0, 0)),
             null,
             Shader.TileMode.CLAMP
         )
@@ -398,10 +398,10 @@ class SkyView @JvmOverloads constructor(
                     px[idx++] = 0
                     continue
                 }
-                val a = (g * 150f).coerceIn(0f, 200f).toInt()
-                val r = (196f + 42f * bulge).toInt().coerceIn(0, 255)
-                val gg = (206f + 26f * bulge).toInt().coerceIn(0, 255)
-                val bb = (238f - 24f * bulge).toInt().coerceIn(0, 255)
+                val a = (g * 118f).coerceIn(0f, 165f).toInt()
+                val r = (188f + 40f * bulge).toInt().coerceIn(0, 255)
+                val gg = (200f + 28f * bulge).toInt().coerceIn(0, 255)
+                val bb = (238f - 22f * bulge).toInt().coerceIn(0, 255)
                 px[idx++] = Color.argb(a, r, gg, bb)
             }
         }
