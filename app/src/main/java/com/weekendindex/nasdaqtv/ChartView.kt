@@ -287,8 +287,31 @@ class ChartView @JvmOverloads constructor(
         }
         val labels = tickVals.map { nf.format(it) }
         val maxLabelW = labels.maxOf { priceTextPaint.measureText(it) }
+
+        // --- «Бирка» текущей цены: живёт в колонке шкалы, а не поверх графика ---
+        val lastP = points.last()
+        val tagDp = when {
+            abs(lastP.close) >= 1.0 -> 2
+            abs(lastP.close) >= 0.01 -> 4
+            else -> 6
+        }
+        val tagFmt = NumberFormat.getNumberInstance(Locale("ru")).apply {
+            minimumFractionDigits = tagDp
+            maximumFractionDigits = tagDp
+            isGroupingUsed = true
+        }
+        val tagTxt = tagFmt.format(lastP.close)
+        val tagPadH = 5f * density
+        val tagPadV = 2.5f * density
+        val fmTag = tagTextPaint.fontMetrics
+        val tagH = (fmTag.descent - fmTag.ascent) + tagPadV * 2f
+        val tagW = tagTextPaint.measureText(tagTxt) + tagPadH * 2f
+        val axisGap = 7f * density
+
         val plotLeft = leftPad
-        val plotRight = (w - rightPad - maxLabelW - 7f * density).coerceAtLeast(plotLeft + 60f * density)
+        // Колонка шкалы должна вмещать и подписи цен, и «бирку» текущей цены
+        val axisW = maxOf(maxLabelW, tagW)
+        val plotRight = (w - rightPad - axisW - axisGap).coerceAtLeast(plotLeft + 60f * density)
         val plotW = plotRight - plotLeft
 
         val fromT = windowFrom
@@ -299,6 +322,11 @@ class ChartView @JvmOverloads constructor(
 
         fun yOf(v: Double): Float =
             plotTop + ((hi - v) / (hi - lo)).toFloat() * plotH
+
+        val lastX = xOf(lastP.t).coerceIn(plotLeft, plotRight)
+        val lastY = yOf(lastP.close).coerceIn(plotTop, plotBottom)
+        val tagTop = (lastY - tagH / 2f).coerceIn(plotTop, (plotBottom - tagH).coerceAtLeast(plotTop))
+        val tagCenterY = tagTop + tagH / 2f
 
         // --- Сектора по времени (6 секторов: 4ч/2ч/1ч/30мин) ---
         val sectorSec = windowHours * 3600L / 6L
@@ -314,13 +342,16 @@ class ChartView @JvmOverloads constructor(
             canvas.drawLine(x, plotTop, x, plotBottom, sectorLinePaint)
         }
 
-        // --- Горизонтальная сетка и подписи цен ---
+        // --- Горизонтальная сетка и подписи цен (подпись, на месте которой стоит бирка, скрываем) ---
+        val skipRadius = tagH / 2f + priceTextPaint.textSize * 0.8f
         tickVals.forEachIndexed { i, v ->
             val y = yOf(v)
             canvas.drawLine(plotLeft, y, plotRight, y, gridPaint)
-            val base = (y + priceTextPaint.textSize * 0.36f)
-                .coerceIn(plotTop - 2f * density, plotBottom + 5f * density)
-            canvas.drawText(labels[i], w - rightPad, base, priceTextPaint)
+            if (abs(y - tagCenterY) > skipRadius) {
+                val base = (y + priceTextPaint.textSize * 0.36f)
+                    .coerceIn(plotTop - 2f * density, plotBottom + 5f * density)
+                canvas.drawText(labels[i], w - rightPad, base, priceTextPaint)
+            }
         }
 
         // --- Область графика ---
@@ -356,44 +387,26 @@ class ChartView @JvmOverloads constructor(
 
         linePaint.color = lineColor
         canvas.drawPath(linePath, linePaint)
-
-        // Текущая точка
-        val lastP = points.last()
-        val lastX = xOf(lastP.t).coerceIn(plotLeft + 4f * density, plotRight - 4f * density)
-        val lastY = yOf(lastP.close).coerceIn(plotTop, plotBottom)
-        dotHalo.color = Color.argb(56, r, g, b)
-        canvas.drawCircle(lastX, lastY, 7f * density, dotHalo)
-        canvas.drawCircle(lastX, lastY, 3.4f * density, dotFill)
-        dotRing.color = lineColor
-        canvas.drawCircle(lastX, lastY, 3.4f * density, dotRing)
         canvas.restore()
 
-        // --- «Бирка» текущей цены: пунктир к правому краю + плашка ---
-        guidePaint.color = Color.argb(80, r, g, b)
+        // --- Пунктирная направляющая от последней точки к шкале ---
+        guidePaint.color = Color.argb(70, r, g, b)
         canvas.drawLine(lastX, lastY, plotRight, lastY, guidePaint)
 
-        val tagDp = when {
-            abs(lastP.close) >= 1.0 -> 2
-            abs(lastP.close) >= 0.01 -> 4
-            else -> 6
-        }
-        val tagFmt = NumberFormat.getNumberInstance(Locale("ru")).apply {
-            minimumFractionDigits = tagDp
-            maximumFractionDigits = tagDp
-            isGroupingUsed = true
-        }
-        val tagTxt = tagFmt.format(lastP.close)
-        val padH = 5f * density
-        val padV = 2.5f * density
-        val fmTag = tagTextPaint.fontMetrics
-        val tagH = (fmTag.descent - fmTag.ascent) + padV * 2f
-        val tagW = tagTextPaint.measureText(tagTxt) + padH * 2f
-        val tagLeft = plotRight - tagW
-        val tagTop = (lastY - tagH / 2f).coerceIn(plotTop, plotBottom - tagH)
-        tagBgPaint.color = Color.argb(242, r, g, b)
+        // --- Точка на конце линии (видна, т.к. бирка больше её не закрывает) ---
+        val dotX = lastX.coerceIn(plotLeft + 6f * density, plotRight)
+        dotHalo.color = Color.argb(56, r, g, b)
+        canvas.drawCircle(dotX, lastY, 7f * density, dotHalo)
+        canvas.drawCircle(dotX, lastY, 3.4f * density, dotFill)
+        dotRing.color = lineColor
+        canvas.drawCircle(dotX, lastY, 3.4f * density, dotRing)
+
+        // --- «Бирка» текущей цены в колонке шкалы (справа от поля графика) ---
+        val tagLeft = w - rightPad - tagW
+        tagBgPaint.color = Color.argb(246, r, g, b)
         val tagRect = RectF(tagLeft, tagTop, tagLeft + tagW, tagTop + tagH)
         canvas.drawRoundRect(tagRect, 4f * density, 4f * density, tagBgPaint)
-        canvas.drawText(tagTxt, tagLeft + padH, tagTop + padV - fmTag.ascent, tagTextPaint)
+        canvas.drawText(tagTxt, tagLeft + tagPadH, tagTop + tagPadV - fmTag.ascent, tagTextPaint)
 
         // --- Граница закрытия торгов ---
         var prevLabelRight = -1e9f
