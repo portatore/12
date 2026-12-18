@@ -5,7 +5,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">14dp</item>
         <item name="android:textColor">@color/muted</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
@@ -14,22 +14,22 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">7dp</item>
         <item name="android:textColor">@color/fg</item>
-        <item name="android:textColorHint">#5F7183</item>
+        <item name="android:textColorHint">#55697C</item>
         <item name="android:background">@drawable/input_bg</item>
-        <item name="android:paddingStart">15dp</item>
-        <item name="android:paddingEnd">15dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:paddingTop">12dp</item>
         <item name="android:paddingBottom">12dp</item>
         <item name="android:textSize">18sp</item>
         <item name="android:fontFeatureSettings">tnum</item>
     </style>
 
-    <!-- Кнопки пульта: в фокусе — светлый «пилюльный» вариант (Apple TV-стиль) -->
+    <!-- Кнопки пульта: в фокусе — светлая «пилюля» с тёмным текстом -->
     <style name="TvButton" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/tv_button_bg</item>
         <item name="android:textColor">@color/tv_button_text</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="android:letterSpacing">0.02</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
         <item name="android:paddingTop">11dp</item>
@@ -39,15 +39,15 @@
         <item name="android:focusableInTouchMode">true</item>
     </style>
 
-    <!-- Подписи-разделители: узкий шрифт, капс, вразрядку (отличаются от значений) -->
+    <!-- Капс-подписи: узкий шрифт, вразрядку — контраст с цифрами -->
     <style name="CapsLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">#8FA3B5</item>
+        <item name="android:textColor">#7E93A7</item>
         <item name="android:textSize">11sp</item>
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.1</item>
+        <item name="android:letterSpacing">0.12</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
@@ -56,24 +56,25 @@
     <style name="CapsLabelBig">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">#9FB2C4</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">#93A8BB</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.12</item>
+        <item name="android:letterSpacing">0.14</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
     </style>
 
-    <!-- Процент изменения: крупно, жирно, с цветным треугольником -->
+    <!-- Изменения: процент крупно с треугольником, пункты мельче -->
     <style name="MetricPct">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:layout_marginTop">4dp</item>
         <item name="android:textColor">@color/fg</item>
-        <item name="android:textSize">25sp</item>
+        <item name="android:textSize">24sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:letterSpacing">-0.01</item>
         <item name="android:maxLines">1</item>
         <item name="android:includeFontPadding">false</item>
     </style>
@@ -81,7 +82,7 @@
     <style name="MetricPoints">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:layout_marginTop">2dp</item>
         <item name="android:textColor">@color/muted</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
@@ -95,9 +96,10 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">6dp</item>
         <item name="android:textColor">@color/fg</item>
-        <item name="android:textSize">32sp</item>
+        <item name="android:textSize">34sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:letterSpacing">-0.01</item>
         <item name="android:maxLines">1</item>
         <item name="android:includeFontPadding">false</item>
     </style>
@@ -112,5 +114,14 @@
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:maxLines">1</item>
         <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="SectionTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#E9F1F8</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.01</item>
     </style>
 </resources>

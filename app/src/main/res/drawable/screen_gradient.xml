@@ -3,7 +3,7 @@
     <gradient
         android:type="linear"
         android:angle="315"
-        android:startColor="#3340608F"
-        android:centerColor="#1A121A26"
-        android:endColor="#332FA985" />
+        android:startColor="#3340586E"
+        android:centerColor="#1A0C1118"
+        android:endColor="#33203A4A" />
 </shape>

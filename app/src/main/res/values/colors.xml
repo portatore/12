@@ -1,12 +1,12 @@
 <resources>
-    <color name="bg">#06080C</color>
-    <color name="bg2">#101821</color>
-    <color name="fg">#F2F6FA</color>
-    <color name="muted">#8FA3B5</color>
-    <color name="muted2">#6E7F8E</color>
-    <color name="up">#35D07F</color>
-    <color name="down">#FF6B6B</color>
-    <color name="accent">#6FA8FF</color>
-    <color name="warn">#FFC46B</color>
-    <color name="panel">#1AFFFFFF</color>
+    <color name="bg">#05080D</color>
+    <color name="bg2">#0A1119</color>
+    <color name="fg">#F3F7FB</color>
+    <color name="muted">#8FA2B4</color>
+    <color name="muted2">#5E7286</color>
+    <color name="up">#34D399</color>
+    <color name="down">#FF5D6C</color>
+    <color name="accent">#7FA9FF</color>
+    <color name="warn">#F5C15C</color>
+    <color name="panel">#0FFFFFFF</color>
 </resources>

@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
     private val candlesRunnable = object : Runnable {
         override fun run() {
             fetchCandles()
-            handler.postDelayed(this, 60_000L)
+            handler.postDelayed(this, 30_000L)
         }
     }
 
@@ -147,7 +147,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnSettings.setOnClickListener { openSettings() }
         binding.btnSettingsBig.setOnClickListener { openSettings() }
         binding.btnPause.setOnClickListener { togglePause() }
-        binding.btnRefresh.setOnClickListener { fetchCurrent(manual = true) }
+        binding.btnRefresh.setOnClickListener {
+            fetchCurrent(manual = true)
+            fetchCandles()
+        }
 
         binding.bgImageA.setImageResource(slides[0])
         binding.bgImageB.setImageResource(slides.getOrNull(1) ?: slides[0])
@@ -314,6 +317,7 @@ class MainActivity : AppCompatActivity() {
                 binding.momentumText.visibility = View.GONE
                 binding.momentumBigText.visibility = View.GONE
             }
+            fetchCandles()
         }
         val url = "https://www.weekendindex.com/api/quote.php?symbol=$sym"
         if (manual) {
@@ -465,6 +469,10 @@ class MainActivity : AppCompatActivity() {
         applyStatus(q)
         updateTimeUi()
         updateMomentum()
+
+        // Живой график: линия дотягивается до текущей цены на каждом тике
+        val fresh = q.asOf?.let { System.currentTimeMillis() - it < 180_000L } ?: false
+        binding.chartView.setLive(if (fresh) q.price else null)
 
         if (allowAlerts) {
             val events = AlertEngine.check(this, q)

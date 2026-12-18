@@ -65,8 +65,8 @@ class RangeBarView @JvmOverloads constructor(
         val x = radius + fraction * (w - 2f * radius)
         fillPaint.shader = LinearGradient(
             0f, 0f, w, 0f,
-            Color.parseColor("#666FA8FF"),
-            Color.parseColor("#E66FA8FF"),
+            Color.parseColor("#667FA9FF"),
+            Color.parseColor("#E67FA9FF"),
             Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(RectF(0f, top, x.coerceAtLeast(barH), top + barH), radius, radius, fillPaint)

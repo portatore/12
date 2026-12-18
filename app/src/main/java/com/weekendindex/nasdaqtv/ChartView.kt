@@ -27,10 +27,12 @@ import kotlin.math.pow
 data class CandlePoint(val t: Long, val close: Double, val state: String? = null)
 
 /**
- * Линейный график по 5-минутным закрытиям.
+ * Живой линейный график по 5-минутным закрытиям.
  * В API нет OHLC/объёма, поэтому линия с заливкой (без свечей).
- * Время свечей — в секундах Unix. Показывает последние N часов (24/12/6/3),
- * 6 временных секторов, границу закрытия торгов и динамическую шкалу цен.
+ * Окно всегда привязано к «сейчас»: график прокручивается во времени,
+ * а последняя точка тянется к текущей цене (обновляется на каждом тике котировки).
+ * Показывает последние N часов (24/12/6/3), 6 временных секторов,
+ * границу закрытия торгов, динамическую шкалу и «бирку» текущей цены.
  */
 class ChartView @JvmOverloads constructor(
     context: Context,
@@ -43,36 +45,39 @@ class ChartView @JvmOverloads constructor(
     private var windowHours = 24
     private var up = true
     private var hasData = false
+    private var hasAnyData = false
+    private var livePrice: Double? = null
+    private var windowFrom = 0L
+    private var windowTo = 0L
 
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
-    private val emptyText = "Загрузка графика…"
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#14FFFFFF")
+        color = Color.parseColor("#12FFFFFF")
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val sectorLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1FFFFFFF")
+        color = Color.parseColor("#1AFFFFFF")
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val closeLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F2B84B")
+        color = Color.parseColor("#E8B44C")
         strokeWidth = 1.5f * density
         style = Paint.Style.STROKE
         pathEffect = DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
     }
     private val closeLabelBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E60D141D")
+        color = Color.parseColor("#F00A1016")
         style = Paint.Style.FILL
     }
     private val closeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F6C65B")
+        color = Color.parseColor("#F0C470")
         textSize = 10f * scaledDensity
         typeface = Typeface.DEFAULT_BOLD
-        letterSpacing = 0.04f
+        letterSpacing = 0.06f
         fontFeatureSettings = "tnum"
     }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -83,6 +88,20 @@ class ChartView @JvmOverloads constructor(
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
+    }
+    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 1f * density
+        style = Paint.Style.STROKE
+        pathEffect = DashPathEffect(floatArrayOf(3f * density, 4f * density), 0f)
+    }
+    private val tagBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val tagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#06120C")
+        textSize = 10.5f * scaledDensity
+        typeface = Typeface.DEFAULT_BOLD
+        fontFeatureSettings = "tnum"
     }
     private val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -96,13 +115,13 @@ class ChartView @JvmOverloads constructor(
         strokeWidth = 2f * density
     }
     private val priceTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#8595A6")
+        color = Color.parseColor("#7E93A7")
         textSize = 10.5f * scaledDensity
         textAlign = Paint.Align.RIGHT
         fontFeatureSettings = "tnum"
     }
     private val timeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#7E8D9C")
+        color = Color.parseColor("#71869A")
         textSize = 10.5f * scaledDensity
         textAlign = Paint.Align.CENTER
         fontFeatureSettings = "tnum"
@@ -119,7 +138,7 @@ class ChartView @JvmOverloads constructor(
 
     fun setWindowHours(hours: Int) {
         val h = if (hours == 3 || hours == 6 || hours == 12) hours else 24
-        if (h == windowHours && points.isNotEmpty()) return
+        if (h == windowHours) return
         windowHours = h
         rebuild()
         invalidate()
@@ -128,6 +147,16 @@ class ChartView @JvmOverloads constructor(
     /** Принимает точки (t в секундах, state — rth/pre/after/closed). */
     fun setData(list: List<CandlePoint>) {
         allPoints = list.sortedBy { it.t }
+        hasAnyData = allPoints.isNotEmpty()
+        rebuild()
+        invalidate()
+    }
+
+    /** Текущая цена: линия «дотягивается» до неё между обновлениями свечей. */
+    fun setLive(price: Double?) {
+        val now = System.currentTimeMillis() / 1000L
+        if (price == livePrice && now == windowTo) return
+        livePrice = price
         rebuild()
         invalidate()
     }
@@ -137,21 +166,33 @@ class ChartView @JvmOverloads constructor(
         points = emptyList()
         closeBoundaries = emptyList()
         hasData = false
+        hasAnyData = false
+        livePrice = null
         invalidate()
     }
 
     private fun rebuild() {
+        val nowSec = System.currentTimeMillis() / 1000L
         if (allPoints.size < 2) {
             points = emptyList()
             closeBoundaries = emptyList()
             hasData = false
+            windowFrom = nowSec - windowHours * 3600L
+            windowTo = nowSec
             return
         }
-        val lastT = allPoints.last().t
-        val from = lastT - windowHours * 3600L
-        val filtered = allPoints.filter { it.t in from..lastT }
-        points = filtered
-        hasData = filtered.size >= 2
+        val lastCandle = allPoints.last()
+        val toT = max(nowSec, lastCandle.t)
+        val fromT = toT - windowHours * 3600L
+        windowFrom = fromT
+        windowTo = toT
+
+        val filtered = allPoints.filter { it.t in fromT..toT }
+        val lp = livePrice
+        // Дотягиваем линию до текущей цены, только если данные свежие (не «висят» с закрытия)
+        val extend = lp != null && lp > 0.0 && (toT - lastCandle.t) in 0..900L
+        points = if (extend) filtered + CandlePoint(toT, lp, lastCandle.state) else filtered
+        hasData = points.size >= 2
         up = if (points.size >= 2) points.last().close >= points.first().close else true
 
         // Граница закрытия регулярной сессии: переход rth -> after/closed
@@ -164,7 +205,7 @@ class ChartView @JvmOverloads constructor(
                 bounds.add(cur.t)
             }
         }
-        closeBoundaries = bounds.filter { it in from..lastT }
+        closeBoundaries = bounds.filter { it in fromT..toT }
     }
 
     private fun niceStep(raw: Double): Double {
@@ -212,7 +253,8 @@ class ChartView @JvmOverloads constructor(
                 val y = plotTop + (plotBottom - plotTop) * i / 3f
                 canvas.drawLine(leftPad, y, plotRight, y, gridPaint)
             }
-            canvas.drawText(emptyText, w / 2f, h / 2f, emptyPaint)
+            val msg = if (hasAnyData) "Нет данных за период" else "Загрузка графика…"
+            canvas.drawText(msg, w / 2f, h / 2f, emptyPaint)
             return
         }
 
@@ -249,9 +291,8 @@ class ChartView @JvmOverloads constructor(
         val plotRight = (w - rightPad - maxLabelW - 7f * density).coerceAtLeast(plotLeft + 60f * density)
         val plotW = plotRight - plotLeft
 
-        val lastT = points.last().t
-        val windowSeconds = windowHours * 3600.0
-        val fromT = lastT - windowHours * 3600L
+        val fromT = windowFrom
+        val windowSeconds = (windowTo - windowFrom).toDouble().coerceAtLeast(1.0)
 
         fun xOf(t: Long): Float =
             plotLeft + plotW * ((t - fromT).toDouble() / windowSeconds).toFloat()
@@ -261,11 +302,10 @@ class ChartView @JvmOverloads constructor(
 
         // --- Сектора по времени (6 секторов: 4ч/2ч/1ч/30мин) ---
         val sectorSec = windowHours * 3600L / 6L
-        // Границы секторов, выровненные по МСК
         var tBoundary = ceil(((fromT + tzOffsetSec).toDouble() / sectorSec)).toLong() * sectorSec - tzOffsetSec
         if (tBoundary < fromT) tBoundary += sectorSec
         val sectorBounds = ArrayList<Long>()
-        while (tBoundary <= lastT) {
+        while (tBoundary <= windowTo) {
             sectorBounds.add(tBoundary)
             tBoundary += sectorSec
         }
@@ -284,11 +324,11 @@ class ChartView @JvmOverloads constructor(
         }
 
         // --- Область графика ---
-        val lineColor = if (up) Color.parseColor("#35D07F") else Color.parseColor("#FF6B6B")
+        val lineColor = if (up) Color.parseColor("#34D399") else Color.parseColor("#FF5D6C")
         val r = Color.red(lineColor)
         val g = Color.green(lineColor)
         val b = Color.blue(lineColor)
-        val fillTop = Color.argb(84, r, g, b)
+        val fillTop = Color.argb(88, r, g, b)
         val fillBottom = Color.argb(0, r, g, b)
 
         canvas.save()
@@ -318,14 +358,42 @@ class ChartView @JvmOverloads constructor(
         canvas.drawPath(linePath, linePaint)
 
         // Текущая точка
-        val lastX = xOf(points.last().t).coerceIn(plotLeft + 4f * density, plotRight - 4f * density)
-        val lastY = yOf(points.last().close).coerceIn(plotTop, plotBottom)
+        val lastP = points.last()
+        val lastX = xOf(lastP.t).coerceIn(plotLeft + 4f * density, plotRight - 4f * density)
+        val lastY = yOf(lastP.close).coerceIn(plotTop, plotBottom)
         dotHalo.color = Color.argb(56, r, g, b)
         canvas.drawCircle(lastX, lastY, 7f * density, dotHalo)
         canvas.drawCircle(lastX, lastY, 3.4f * density, dotFill)
         dotRing.color = lineColor
         canvas.drawCircle(lastX, lastY, 3.4f * density, dotRing)
         canvas.restore()
+
+        // --- «Бирка» текущей цены: пунктир к правому краю + плашка ---
+        guidePaint.color = Color.argb(80, r, g, b)
+        canvas.drawLine(lastX, lastY, plotRight, lastY, guidePaint)
+
+        val tagDp = when {
+            abs(lastP.close) >= 1.0 -> 2
+            abs(lastP.close) >= 0.01 -> 4
+            else -> 6
+        }
+        val tagFmt = NumberFormat.getNumberInstance(Locale("ru")).apply {
+            minimumFractionDigits = tagDp
+            maximumFractionDigits = tagDp
+            isGroupingUsed = true
+        }
+        val tagTxt = tagFmt.format(lastP.close)
+        val padH = 5f * density
+        val padV = 2.5f * density
+        val fmTag = tagTextPaint.fontMetrics
+        val tagH = (fmTag.descent - fmTag.ascent) + padV * 2f
+        val tagW = tagTextPaint.measureText(tagTxt) + padH * 2f
+        val tagLeft = plotRight - tagW
+        val tagTop = (lastY - tagH / 2f).coerceIn(plotTop, plotBottom - tagH)
+        tagBgPaint.color = Color.argb(242, r, g, b)
+        val tagRect = RectF(tagLeft, tagTop, tagLeft + tagW, tagTop + tagH)
+        canvas.drawRoundRect(tagRect, 4f * density, 4f * density, tagBgPaint)
+        canvas.drawText(tagTxt, tagLeft + padH, tagTop + padV - fmTag.ascent, tagTextPaint)
 
         // --- Граница закрытия торгов ---
         var prevLabelRight = -1e9f
@@ -334,20 +402,20 @@ class ChartView @JvmOverloads constructor(
             canvas.drawLine(x, plotTop - 3f * density, x, plotBottom, closeLinePaint)
             val label = "ЗАКРЫТИЕ " + timeFmt.format(Date(bt * 1000L))
             val tw = closeTextPaint.measureText(label)
-            val padH = 5f * density
-            val padV = 2.5f * density
-            val boxW = tw + padH * 2f
+            val bPadH = 5f * density
+            val bPadV = 2.5f * density
+            val boxW = tw + bPadH * 2f
             val fm = closeTextPaint.fontMetrics
             val textH = fm.descent - fm.ascent
-            val boxH = textH + padV * 2f
+            val boxH = textH + bPadV * 2f
             var boxLeft = x - boxW / 2f
             boxLeft = boxLeft.coerceIn(plotLeft, (plotRight - boxW).coerceAtLeast(plotLeft))
             if (boxLeft > prevLabelRight + 6f * density) {
                 val boxTop = 1f * density
                 val rect = RectF(boxLeft, boxTop, boxLeft + boxW, boxTop + boxH)
                 canvas.drawRoundRect(rect, 5f * density, 5f * density, closeLabelBgPaint)
-                val baseline = boxTop + padV - fm.ascent
-                canvas.drawText(label, boxLeft + padH, baseline, closeTextPaint)
+                val baseline = boxTop + bPadV - fm.ascent
+                canvas.drawText(label, boxLeft + bPadH, baseline, closeTextPaint)
                 prevLabelRight = boxLeft + boxW
             }
         }
