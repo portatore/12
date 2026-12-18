@@ -523,8 +523,8 @@ class ChartView @JvmOverloads constructor(
                 else -> Color.argb(150, 217, 190, 138)
             }
             val lw = zoneTextPaint.measureText(label)
-            if (x2 - x1 >= lw + 14f * density) {
-                canvas.drawText(label, x1 + 7f * density, plotTop + 13f * density, zoneTextPaint)
+            if (x2 - x1 >= lw + 8f * density) {
+                canvas.drawText(label, x1 + 4f * density, plotTop + 13f * density, zoneTextPaint)
             }
         }
         canvas.restore()
