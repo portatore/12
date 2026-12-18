@@ -512,19 +512,28 @@ class ChartView @JvmOverloads constructor(
                 else -> continue
             }
             canvas.drawRect(x1, plotTop, x2, plotBottom, zp)
-            val label = when (z.state) {
-                "pre" -> "ПРЕ-МАРКЕТ"
-                "rth" -> "ТОРГИ"
-                else -> "ПОСЛЕ СЕССИИ"
+            val labelLines = when (z.state) {
+                "pre" -> arrayOf("ПРЕ-", "МАРКЕТ")
+                "rth" -> arrayOf("ТОРГИ")
+                else -> arrayOf("ПОСЛЕ", "СЕССИИ")
             }
             zoneTextPaint.color = when (z.state) {
                 "pre" -> Color.argb(150, 143, 182, 232)
                 "rth" -> Color.argb(150, 122, 221, 181)
                 else -> Color.argb(150, 217, 190, 138)
             }
-            val lw = zoneTextPaint.measureText(label)
-            if (x2 - x1 >= lw + 8f * density) {
-                canvas.drawText(label, x1 + 4f * density, plotTop + 13f * density, zoneTextPaint)
+            val availW = x2 - x1 - 8f * density
+            val fullW = zoneTextPaint.measureText(labelLines.joinToString(" "))
+            val leftX = x1 + 4f * density
+            if (availW >= fullW) {
+                canvas.drawText(labelLines.joinToString(" "), leftX, plotTop + 13f * density, zoneTextPaint)
+            } else {
+                val widest = labelLines.maxOf { zoneTextPaint.measureText(it) }
+                if (labelLines.size > 1 && availW >= widest) {
+                    labelLines.forEachIndexed { li, line ->
+                        canvas.drawText(line, leftX, plotTop + (13f + li * 10f) * density, zoneTextPaint)
+                    }
+                }
             }
         }
         canvas.restore()

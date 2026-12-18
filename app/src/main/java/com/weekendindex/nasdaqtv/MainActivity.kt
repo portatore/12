@@ -130,7 +130,8 @@ class MainActivity : AppCompatActivity() {
         if (Prefs.priceOnly(this)) return@Runnable
         if (binding.bottomBar.visibility == View.VISIBLE) {
             if (binding.bottomBar.hasFocus()) currentFocus?.clearFocus()
-            binding.bottomBar.visibility = View.GONE
+            // INVISIBLE, а не GONE: карточки не «прыгают» по высоте, когда панель прячется
+            binding.bottomBar.visibility = View.INVISIBLE
         }
     }
 
