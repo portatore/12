@@ -49,12 +49,12 @@ class ChartView @JvmOverloads constructor(
     private val emptyText = "Загрузка графика…"
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1FFFFFFF")
+        color = Color.parseColor("#14FFFFFF")
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
     private val sectorLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#26FFFFFF")
+        color = Color.parseColor("#1FFFFFFF")
         strokeWidth = 1f * density
         style = Paint.Style.STROKE
     }
@@ -76,7 +76,7 @@ class ChartView @JvmOverloads constructor(
         fontFeatureSettings = "tnum"
     }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        strokeWidth = 2.4f * density
+        strokeWidth = 2.6f * density
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
@@ -96,19 +96,19 @@ class ChartView @JvmOverloads constructor(
         strokeWidth = 2f * density
     }
     private val priceTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#9FB2C4")
+        color = Color.parseColor("#8595A6")
         textSize = 10.5f * scaledDensity
         textAlign = Paint.Align.RIGHT
         fontFeatureSettings = "tnum"
     }
     private val timeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#93A6B8")
+        color = Color.parseColor("#7E8D9C")
         textSize = 10.5f * scaledDensity
         textAlign = Paint.Align.CENTER
         fontFeatureSettings = "tnum"
     }
     private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#9AA7B4")
+        color = Color.parseColor("#8A97A5")
         textSize = 13f * scaledDensity
         textAlign = Paint.Align.CENTER
     }

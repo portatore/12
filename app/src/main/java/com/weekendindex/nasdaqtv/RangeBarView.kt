@@ -22,7 +22,7 @@ class RangeBarView @JvmOverloads constructor(
     private var hasData = false
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#2EFFFFFF")
+        color = Color.parseColor("#26FFFFFF")
         style = Paint.Style.FILL
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -65,8 +65,8 @@ class RangeBarView @JvmOverloads constructor(
         val x = radius + fraction * (w - 2f * radius)
         fillPaint.shader = LinearGradient(
             0f, 0f, w, 0f,
-            Color.parseColor("#8066B3FF"),
-            Color.parseColor("#E666B3FF"),
+            Color.parseColor("#666FA8FF"),
+            Color.parseColor("#E66FA8FF"),
             Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(RectF(0f, top, x.coerceAtLeast(barH), top + barH), radius, radius, fillPaint)
