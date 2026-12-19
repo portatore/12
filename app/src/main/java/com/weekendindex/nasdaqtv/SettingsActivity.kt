@@ -62,7 +62,7 @@ class SettingsActivity : AppCompatActivity() {
                     )
                     else -> AlertEngine.Event(
                         up = true,
-                        text = "Пробитие установленной цены 27950,00",
+                        text = "Пробитие установленной цены ${AlertEngine.fmt(27950.0)}",
                         kind = AlertEngine.Kind.LEVEL_ABOVE,
                         price = 27955.5,
                         level = 27950.0

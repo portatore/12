@@ -11,7 +11,7 @@ android {
         applicationId = "com.weekendindex.nasdaqtv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
+        versionCode = 21
         versionName = "1.13"
     }
 
