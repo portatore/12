@@ -1122,13 +1122,12 @@ class SkyView @JvmOverloads constructor(
         val dy = sin(ang)
         val scale = (w / 1920f).coerceAtLeast(0.5f)
         val speed = (1.0f + rand.nextFloat() * 0.9f) * scale
-        val life = 620L + rand.nextInt(520)
-        val len = (140f + rand.nextFloat() * 190f) * scale
-        val width = (1.3f + rand.nextFloat() * 1.1f) * density
-        val bright = 0.7f + rand.nextFloat() * 0.3f
+        val life = 700L + rand.nextInt(550)
+        val len = (150f + rand.nextFloat() * 190f) * scale
+        val width = (1.9f + rand.nextFloat() * 1.3f) * density
+        val bright = 0.85f + rand.nextFloat() * 0.15f
         meteors.add(Meteor(x0, y0, dx, dy, len, speed, now + delay, life, width, bright))
         fastUntil = max(fastUntil, now + delay + life + 120L)
-        android.util.Log.d("SkyView", "meteor start=$x0,$y0 dir=$dx,$dy speed=$speed life=$life delay=$delay")
     }
 
     private fun spawnSatellite(now: Long, w: Float, h: Float) {
@@ -1138,11 +1137,10 @@ class SkyView @JvmOverloads constructor(
         val x1 = if (fromLeft) w + 50f else -50f
         val y1 = h * (0.15f + rand.nextFloat() * 0.55f)
         val dist = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
-        val speed = 45f + rand.nextFloat() * 30f // px/s
+        val speed = 55f + rand.nextFloat() * 30f // px/s
         val life = (dist / speed * 1000f).toLong().coerceAtLeast(8000L)
         satellite = Satellite(x0, y0, (x1 - x0) / life, (y1 - y0) / life, now, life)
         fastUntil = max(fastUntil, now + life + 120L)
-        android.util.Log.d("SkyView", "satellite start=$x0,$y0 target=$x1,$y1 life=$life")
     }
 
     private fun drawTransients(canvas: Canvas, w: Float, h: Float, now: Long) {
@@ -1156,15 +1154,17 @@ class SkyView @JvmOverloads constructor(
                 val x = s.x0 + s.vx * age
                 val y = s.y0 + s.vy * age
                 if (x > -60f && x < w + 60f && y > -60f && y < h + 60f) {
-                    val blink = 0.55f + 0.45f * sin((now % 2600L).toFloat() / 2600f * (Math.PI.toFloat() * 6f))
-                    val trailMs = 420f
-                    meteorPaint.color = Color.argb((70f * blink).toInt().coerceIn(0, 255), 205, 226, 255)
-                    meteorPaint.strokeWidth = 1.4f * density
+                    val blink = 0.78f + 0.22f * sin((now % 3000L).toFloat() / 3000f * (Math.PI.toFloat() * 4f))
+                    val trailMs = 900f
+                    meteorPaint.color = Color.argb((120f * blink).toInt().coerceIn(0, 255), 202, 224, 255)
+                    meteorPaint.strokeWidth = 1.6f * density
                     canvas.drawLine(x - s.vx * trailMs, y - s.vy * trailMs, x, y, meteorPaint)
-                    meteorHeadPaint.color = Color.argb((46f * blink).toInt().coerceIn(0, 255), 200, 222, 255)
-                    canvas.drawCircle(x, y, 4.6f * density, meteorHeadPaint)
-                    meteorHeadPaint.color = Color.argb((235f * blink).toInt().coerceIn(0, 255), 245, 250, 255)
-                    canvas.drawCircle(x, y, 1.5f * density, meteorHeadPaint)
+                    meteorHeadPaint.color = Color.argb((58f * blink).toInt().coerceIn(0, 255), 206, 226, 255)
+                    canvas.drawCircle(x, y, 6.2f * density, meteorHeadPaint)
+                    meteorHeadPaint.color = Color.argb((135f * blink).toInt().coerceIn(0, 255), 225, 238, 255)
+                    canvas.drawCircle(x, y, 3.0f * density, meteorHeadPaint)
+                    meteorHeadPaint.color = Color.argb((250f * blink).toInt().coerceIn(0, 255), 248, 251, 255)
+                    canvas.drawCircle(x, y, 1.7f * density, meteorHeadPaint)
                 }
             }
         }
@@ -1184,15 +1184,21 @@ class SkyView @JvmOverloads constructor(
             val tx = hx - m.dx * m.len
             val ty = hy - m.dy * m.len
             val p = t / m.lifeMs
-            val fade = (1f - p).coerceIn(0f, 1f)
+            val fade = (1f - p * p).coerceIn(0f, 1f)
             val a = (255f * fade * m.brightness).toInt().coerceIn(0, 255)
-            meteorHeadPaint.color = Color.argb(a / 5, 220, 235, 255)
-            canvas.drawCircle(hx, hy, 4.5f * density, meteorHeadPaint)
-            meteorPaint.color = Color.argb((a * 0.75f).toInt().coerceIn(0, 255), 226, 238, 255)
+            // мягкий внешний ореол следа
+            meteorPaint.color = Color.argb(a / 4, 188, 212, 255)
+            meteorPaint.strokeWidth = m.width * 2.4f
+            canvas.drawLine(tx, ty, hx, hy, meteorPaint)
+            // основной след
+            meteorPaint.color = Color.argb((a * 0.92f).toInt().coerceIn(0, 255), 236, 244, 255)
             meteorPaint.strokeWidth = m.width
             canvas.drawLine(tx, ty, hx, hy, meteorPaint)
+            // голова: ореол и яркое ядро
+            meteorHeadPaint.color = Color.argb(a / 3, 215, 232, 255)
+            canvas.drawCircle(hx, hy, 6.5f * density, meteorHeadPaint)
             meteorHeadPaint.color = Color.argb(a, 255, 255, 255)
-            canvas.drawCircle(hx, hy, m.width * 0.9f, meteorHeadPaint)
+            canvas.drawCircle(hx, hy, m.width * 1.05f, meteorHeadPaint)
         }
     }
 }
