@@ -8,6 +8,7 @@ import com.weekendindex.nasdaqtv.databinding.ActivitySettingsBinding
 
 class SettingsActivity : AppCompatActivity() {
     private lateinit var b: ActivitySettingsBinding
+    private var testVariant = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,20 +43,33 @@ class SettingsActivity : AppCompatActivity() {
             Notifier.notifyAlert(this, "Проверка уведомления", "Так будет выглядеть уведомление о цене")
             Notifier.playTone(this, true)
             if (AlertOverlay.canDraw(this)) {
-                // Демонстрация всплывающей плашки (в фоне такие же появляются поверх фильмов)
-                AlertOverlay.show(
-                    this,
-                    "Nasdaq 100",
-                    listOf(
-                        AlertEngine.Event(
-                            up = true,
-                            text = "Пробитие максимума цены за день",
-                            kind = AlertEngine.Kind.DAY_HIGH,
-                            price = 27955.5,
-                            level = 27949.0
-                        )
+                // Демонстрация всплывающей плашки (в фоне такие же появляются поверх фильмов):
+                // каждое нажатие показывает следующий вариант — максимум, минимум, установленная цена.
+                val demo = when (testVariant % 3) {
+                    0 -> AlertEngine.Event(
+                        up = true,
+                        text = "Пробитие максимума цены за день",
+                        kind = AlertEngine.Kind.DAY_HIGH,
+                        price = 27955.5,
+                        level = 27949.0
                     )
-                )
+                    1 -> AlertEngine.Event(
+                        up = false,
+                        text = "Пробитие минимума цены за день",
+                        kind = AlertEngine.Kind.DAY_LOW,
+                        price = 27120.0,
+                        level = 27153.0
+                    )
+                    else -> AlertEngine.Event(
+                        up = true,
+                        text = "Пробитие установленной цены 27950,00",
+                        kind = AlertEngine.Kind.LEVEL_ABOVE,
+                        price = 27955.5,
+                        level = 27950.0
+                    )
+                }
+                testVariant++
+                AlertOverlay.show(this, "Nasdaq 100", listOf(demo))
                 Toast.makeText(this, "Тестовое уведомление отправлено", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Для плашки включите «Поверх других приложений»", Toast.LENGTH_LONG).show()
