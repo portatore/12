@@ -1075,9 +1075,9 @@ class SkyView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w < 100f || h < 100f) return
         if (nextMeteorAt == 0L) {
-            nextMeteorAt = now + 8000L + rand.nextInt(10000)
-            nextShowerAt = now + 45000L + rand.nextInt(75000)
-            nextSatAt = now + 30000L + rand.nextInt(50000)
+            nextMeteorAt = now + 5000L + rand.nextInt(5000)
+            nextShowerAt = now + 20000L + rand.nextInt(20000)
+            nextSatAt = now + 20000L + rand.nextInt(20000)
         }
         if (now >= nextMeteorAt) {
             spawnMeteor(now, 0L, w, h, null)
@@ -1128,6 +1128,7 @@ class SkyView @JvmOverloads constructor(
         val bright = 0.7f + rand.nextFloat() * 0.3f
         meteors.add(Meteor(x0, y0, dx, dy, len, speed, now + delay, life, width, bright))
         fastUntil = max(fastUntil, now + delay + life + 120L)
+        android.util.Log.d("SkyView", "meteor start=$x0,$y0 dir=$dx,$dy speed=$speed life=$life delay=$delay")
     }
 
     private fun spawnSatellite(now: Long, w: Float, h: Float) {
@@ -1141,6 +1142,7 @@ class SkyView @JvmOverloads constructor(
         val life = (dist / speed * 1000f).toLong().coerceAtLeast(8000L)
         satellite = Satellite(x0, y0, (x1 - x0) / life, (y1 - y0) / life, now, life)
         fastUntil = max(fastUntil, now + life + 120L)
+        android.util.Log.d("SkyView", "satellite start=$x0,$y0 target=$x1,$y1 life=$life")
     }
 
     private fun drawTransients(canvas: Canvas, w: Float, h: Float, now: Long) {
