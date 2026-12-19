@@ -340,7 +340,63 @@
                 android:layout_marginTop="8dp"
                 android:text="Разрешить плашки поверх приложений"
                 android:nextFocusUp="@id/btnTest"
+                android:nextFocusDown="@id/checkBgMode" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="Работа на телевизоре" />
+
+            <CheckBox
+                android:id="@+id/checkBgMode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/focus_row_bg"
+                android:focusable="true"
+                android:paddingStart="8dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="Фоновый режим (только оповещения)"
+                android:textColor="#E4ECF3"
+                android:textSize="18sp"
+                android:nextFocusUp="@id/btnOverlayPerm"
+                android:nextFocusDown="@id/btnPowerOff" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Когда включён: при закрытой панели (или после включения ТВ) приложение следит за ценой в фоне и присылает только оповещения — звук, уведомление и плашку внизу экрана. Когда выключен: оповещения работают только при открытой панели."
+                android:textColor="#9FB2C4"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnPowerOff"
+                style="@style/TvButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Выключить приложение на телевизоре"
+                android:nextFocusUp="@id/checkBgMode"
                 android:nextFocusDown="@id/btnSave" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Полностью останавливает приложение, оповещения и автозапуск после включения ТВ. Чтобы снова включить — запустите приложение с главного экрана ТВ."
+                android:textColor="#9FB2C4"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -356,7 +412,7 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:text="Сохранить"
-                android:nextFocusUp="@id/btnOverlayPerm"
+                android:nextFocusUp="@id/btnPowerOff"
                 android:nextFocusRight="@id/btnCancel" />
 
             <Button
@@ -367,7 +423,7 @@
                 android:layout_marginStart="16dp"
                 android:minHeight="48dp"
                 android:text="Назад"
-                android:nextFocusUp="@id/btnOverlayPerm"
+                android:nextFocusUp="@id/btnPowerOff"
                 android:nextFocusLeft="@id/btnSave" />
         </LinearLayout>
     </LinearLayout>

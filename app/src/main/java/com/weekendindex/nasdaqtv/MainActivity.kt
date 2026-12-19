@@ -141,7 +141,10 @@ class MainActivity : AppCompatActivity() {
         Notifier.createChannels(this)
         requestNotifPermissionIfNeeded()
         requestOverlayPermissionIfNeeded()
-        startAlertService()
+        // Запуск приложения с ТВ-экрана снова включает его, если оно было выключено в настройках
+        if (!Prefs.appEnabled(this)) {
+            Prefs.setAppEnabled(this, true)
+        }
 
         binding.btnSettings.setOnClickListener { openSettings() }
         binding.btnPriceOnly.setOnClickListener { setPriceOnly(true) }
@@ -160,8 +163,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startAlertService() {
+        if (!Prefs.appEnabled(this) || !Prefs.bgMode(this)) return
         try {
             ContextCompat.startForegroundService(this, Intent(this, AlertService::class.java))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopAlertService() {
+        try {
+            stopService(Intent(this, AlertService::class.java))
         } catch (_: Exception) {
         }
     }
@@ -169,6 +180,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         isForeground = true
+        startAlertService()
         loadConfig()
         handler.removeCallbacksAndMessages(null)
         handler.post(tickClock)
@@ -190,6 +202,8 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         isForeground = false
+        // Без фонового режима уход с панели останавливает фоновый мониторинг
+        if (!Prefs.bgMode(this) || !Prefs.appEnabled(this)) stopAlertService()
         liveAnimator?.cancel()
         liveAnimator = null
         handler.removeCallbacksAndMessages(null)
@@ -688,6 +702,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleEvents(events: List<AlertEngine.Event>, title: String) {
+        if (!Prefs.appEnabled(this)) return
         val up = events.last().up
         binding.alertBanner.setBackgroundResource(if (up) R.drawable.alert_up_bg else R.drawable.alert_down_bg)
         binding.alertBanner.setTextColor(if (up) Color.parseColor("#F2FFF7") else Color.parseColor("#FFF2F3"))

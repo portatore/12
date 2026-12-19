@@ -1,9 +1,12 @@
 package com.weekendindex.nasdaqtv
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.weekendindex.nasdaqtv.databinding.ActivitySettingsBinding
 
 class SettingsActivity : AppCompatActivity() {
@@ -37,6 +40,7 @@ class SettingsActivity : AppCompatActivity() {
             else -> b.rbChart24.isChecked = true
         }
         b.checkBreakout.isChecked = Prefs.breakoutAlert(this)
+        b.checkBgMode.isChecked = Prefs.bgMode(this)
 
         b.btnTest.setOnClickListener {
             Notifier.createChannels(this)
@@ -78,6 +82,24 @@ class SettingsActivity : AppCompatActivity() {
         }
         b.btnOverlayPerm.setOnClickListener { AlertOverlay.openSettings(this) }
 
+        // Полное выключение приложения на телевизоре: останавливаем сервис, уведомления, плашки
+        // и закрываем приложение с возвратом на главный экран ТВ. Повторный запуск с ТВ включит его снова.
+        b.btnPowerOff.setOnClickListener {
+            Prefs.setAppEnabled(this, false)
+            stopAlertService()
+            AlertOverlay.clear(this)
+            try {
+                NotificationManagerCompat.from(this).cancelAll()
+            } catch (_: Exception) {
+            }
+            Toast.makeText(
+                applicationContext,
+                "Приложение выключено на телевизоре. Оповещения не работают. Запустите приложение с главного экрана ТВ, чтобы включить снова.",
+                Toast.LENGTH_LONG
+            ).show()
+            finishAndRemoveTask()
+        }
+
         b.btnSave.setOnClickListener {
             Prefs.setSymbol(this, b.inputSymbol.text.toString().ifBlank { "nasdaq" })
             Prefs.setSlideSec(this, b.inputSlide.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 15)
@@ -103,12 +125,42 @@ class SettingsActivity : AppCompatActivity() {
                 else -> 24
             }
             Prefs.setChartHours(this, chartHours)
-            Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
+
+            // Фоновый режим (только оповещения): включение/выключение фонового мониторинга
+            val bgWas = Prefs.bgMode(this)
+            val bgNow = b.checkBgMode.isChecked
+            Prefs.setBgMode(this, bgNow)
+            if (bgNow) {
+                startAlertService()
+            } else {
+                stopAlertService()
+                AlertOverlay.clear(this)
+            }
+            val msg = when {
+                bgNow && !bgWas -> "Фоновый режим включён: оповещения приходят, даже когда панель закрыта"
+                !bgNow && bgWas -> "Фоновый режим выключен: оповещения только при открытой панели"
+                else -> "Настройки сохранены"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             finish()
         }
         b.btnCancel.setOnClickListener { finish() }
 
         b.inputSymbol.requestFocus()
+    }
+
+    private fun startAlertService() {
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, AlertService::class.java))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopAlertService() {
+        try {
+            stopService(Intent(this, AlertService::class.java))
+        } catch (_: Exception) {
+        }
     }
 
     override fun onResume() {

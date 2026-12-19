@@ -29,6 +29,10 @@ class AlertService : Service() {
 
     private val poll = object : Runnable {
         override fun run() {
+            if (!Prefs.appEnabled(this@AlertService) || !Prefs.bgMode(this@AlertService)) {
+                stopSelf()
+                return
+            }
             if (!MainActivity.isForeground) fetch()
             handler.postDelayed(this, 15_000L)
         }
@@ -48,10 +52,21 @@ class AlertService : Service() {
         handler.post(poll)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Не работаем, если приложение выключено на ТВ или фоновый режим отключён
+        if (!Prefs.appEnabled(this) || !Prefs.bgMode(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         handler.removeCallbacks(poll)
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {
+        }
         super.onDestroy()
     }
 
@@ -59,6 +74,7 @@ class AlertService : Service() {
 
     private fun fetch() {
         if (inFlight) return
+        if (!Prefs.appEnabled(this) || !Prefs.bgMode(this)) return
         val sym = Prefs.symbol(this)
         if (sym != lastSymbol) {
             AlertEngine.resetForNewSymbol()
@@ -84,6 +100,9 @@ class AlertService : Service() {
                     }
                     if (q.symbol.isNotBlank() && q.symbol.lowercase() != Prefs.symbol(this@AlertService)) return
                     handler.post {
+                        // Пока ждали ответ, приложение могли выключить или снять фоновый режим
+                        if (!Prefs.appEnabled(this@AlertService) || !Prefs.bgMode(this@AlertService)) return@post
+                        if (MainActivity.isForeground) return@post
                         val events = AlertEngine.check(this@AlertService, q)
                         if (events.isNotEmpty()) {
                             val title = q.name.ifBlank { q.symbol.uppercase() }

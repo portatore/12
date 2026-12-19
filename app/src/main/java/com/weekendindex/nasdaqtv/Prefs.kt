@@ -84,4 +84,15 @@ object Prefs {
     // Подсказка о разрешении «Поверх других приложений» уже показывалась.
     fun overlayAsked(ctx: Context): Boolean = sp(ctx).getBoolean("overlay_asked", false)
     fun setOverlayAsked(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("overlay_asked", v).apply()
+
+    // Фоновый режим (только оповещения): когда панель не на экране, приложение следит за ценой
+    // в фоне и присылает только оповещения (звук, уведомление, плашку). Если выключен — при уходе
+    // с панели фоновый сервис останавливается, оповещения работают только при открытой панели.
+    fun bgMode(ctx: Context): Boolean = sp(ctx).getBoolean("bg_mode", true)
+    fun setBgMode(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("bg_mode", v).apply()
+
+    // Приложение включено на телевизоре. Выключение останавливает сервис, уведомления и автозапуск;
+    // повторный запуск приложения с ТВ снова включает его.
+    fun appEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("app_enabled", true)
+    fun setAppEnabled(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("app_enabled", v).apply()
 }
