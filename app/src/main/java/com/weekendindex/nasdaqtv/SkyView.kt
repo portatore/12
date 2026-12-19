@@ -74,6 +74,23 @@ class SkyView @JvmOverloads constructor(
         val name: String, val r: Int, val g: Int, val b: Int, val radiusDp: Float
     )
 
+    // Падающая звезда (метеор)
+    private class Meteor(
+        val x0: Float, val y0: Float,
+        val dx: Float, val dy: Float,
+        val len: Float,
+        val speed: Float,      // px/ms
+        val startMs: Long, val lifeMs: Long,
+        val width: Float, val brightness: Float
+    )
+
+    // Искусственный спутник
+    private class Satellite(
+        val x0: Float, val y0: Float,
+        val vx: Float, val vy: Float,  // px/ms
+        val startMs: Long, val lifeMs: Long
+    )
+
     private val density = resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
 
@@ -104,13 +121,6 @@ class SkyView @JvmOverloads constructor(
     }
     private val planetHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val planetCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val messierLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        textSize = 9.5f * density
-        letterSpacing = 0.04f
-        color = Color.argb(205, 206, 222, 240)
-        setShadowLayer(3.5f * density, 0f, 1.2f * density, Color.argb(220, 0, 0, 0))
-    }
     private val constellationLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textSize = 10.5f * density
@@ -196,11 +206,33 @@ class SkyView @JvmOverloads constructor(
     private var glowReady = false
     private var lastGlowSec = -1000L
 
+    // Кэш статичной сцены: небо пересобирается раз в секунду,
+    // а метеоры и спутник рисуются плавно поверх готового кадра.
+    private var cacheBmp: Bitmap? = null
+    private var cacheCanvas: Canvas? = null
+    private var cacheDirty = true
+    private var lastStaticSec = -1L
+
+    // Метеоры, метеорные потоки и спутники
+    private val meteors = ArrayList<Meteor>()
+    private var satellite: Satellite? = null
+    private var fastUntil = 0L
+    private var nextMeteorAt = 0L
+    private var nextShowerAt = 0L
+    private var nextSatAt = 0L
+    private val rand = java.util.Random()
+    private val meteorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val meteorHeadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
     private val ticker = object : Runnable {
         override fun run() {
             if (!attached) return
             if (visibility == VISIBLE) tickNow()
-            handler.postDelayed(this, 1000L)
+            val delay = if (System.currentTimeMillis() < fastUntil) 66L else 1000L
+            handler.postDelayed(this, delay)
         }
     }
 
@@ -244,10 +276,15 @@ class SkyView @JvmOverloads constructor(
         updateCamera(now)
         updatePlanets(now)
         val sec = now / 1000L
-        if (!glowReady || abs(sec - lastGlowSec) >= 12L) {
-            rebuildGlow()
-            lastGlowSec = sec
-            glowReady = true
+        if (sec != lastStaticSec) {
+            lastStaticSec = sec
+            if (!glowReady || abs(sec - lastGlowSec) >= 12L) {
+                rebuildGlow()
+                lastGlowSec = sec
+                glowReady = true
+            }
+            scheduleTransients(now)
+            cacheDirty = true
         }
         invalidate()
     }
@@ -823,16 +860,37 @@ class SkyView @JvmOverloads constructor(
             lastW = w
             lastH = h
             setupShaders(w, h)
+            cacheDirty = true
         }
         if (!loaded) ensureLoaded()
+        val now = System.currentTimeMillis()
         if (!glowReady) {
-            val now = System.currentTimeMillis()
             updateCamera(now)
+            updatePlanets(now)
             rebuildGlow()
             lastGlowSec = now / 1000L
             glowReady = true
+            cacheDirty = true
         }
+        var bmp = cacheBmp
+        if (bmp == null || bmp.width != width || bmp.height != height) {
+            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            cacheBmp = bmp
+            cacheCanvas = Canvas(bmp)
+            cacheDirty = true
+        }
+        if (cacheDirty) {
+            cacheCanvas?.let { drawStaticScene(it, w, h, now) }
+            cacheDirty = false
+        }
+        bmp?.let { canvas.drawBitmap(it, 0f, 0f, null) }
 
+        // Метеоры и спутники — поверх готового кадра, с плавной анимацией
+        drawTransients(canvas, w, h, now)
+    }
+
+    private fun drawStaticScene(canvas: Canvas, w: Float, h: Float, nowMs: Long) {
+        updatePlanets(nowMs)
         val cw = w * 0.5f
         val ch = h * 0.5f
         val focal = cw / tanHalfH
@@ -955,7 +1013,6 @@ class SkyView @JvmOverloads constructor(
         }
 
         // 7. Планеты (Меркурий, Венера, Марс, Юпитер, Сатурн) — положение на текущий день
-        updatePlanets(System.currentTimeMillis())
         for (p in planets) {
             if (!project(p.x, p.y, p.z, cw, ch, focal)) continue
             val sx = tmpPt[0]
@@ -981,7 +1038,7 @@ class SkyView @JvmOverloads constructor(
             canvas.drawCircle(sx - rad * 0.28f, sy - rad * 0.28f, rad * 0.42f, planetCorePaint)
         }
 
-        // 8. Подписи: планеты (всегда), Мессье, созвездия — с защитой от наложений
+        // 8. Подписи: только планеты и созвездия (объекты Мессье рисуются без подписей)
         labelBoxes.clear()
         val margin = 8f * density
         // 8a. Планеты
@@ -999,24 +1056,7 @@ class SkyView @JvmOverloads constructor(
             val ty = sy - rad * 0.55f
             tryDrawLabel(canvas, p.name, tx, ty, planetLabelPaint, w, h, margin, 3f * density, true)
         }
-        // 8b. Объекты Мессье (не более 16 подписей одновременно, именованные в приоритете)
-        messierLabelPaint.textAlign = Paint.Align.LEFT
-        var dsoShown = 0
-        for (d in dsoList) {
-            if (!d.showLabel) continue
-            if (!project(d.x, d.y, d.z, cw, ch, focal)) continue
-            val sx = tmpPt[0]
-            val sy = tmpPt[1]
-            if (sx < 10f || sx > w - 30f || sy < 16f || sy > h - 16f) continue
-            val rmaj = dsoMajorPx(d, focal).coerceAtMost(w * 0.22f)
-            val tx = sx + rmaj + 4f * density
-            val ty = sy + messierLabelPaint.textSize * 0.34f
-            if (tryDrawLabel(canvas, d.label, tx, ty, messierLabelPaint, w, h, margin, 3f * density, false)) {
-                dsoShown++
-                if (dsoShown >= 16) break
-            }
-        }
-        // 8c. Созвездия (лёгкие, разреженные подписи)
+        // 8b. Созвездия (лёгкие, разреженные подписи)
         for (c in constList) {
             if (!project(c.x, c.y, c.z, cw, ch, focal)) continue
             val sx = tmpPt[0]
@@ -1026,6 +1066,131 @@ class SkyView @JvmOverloads constructor(
                 canvas, c.name, sx, sy + constellationLabelPaint.textSize * 0.35f,
                 constellationLabelPaint, w, h, margin, 4f * density, false
             )
+        }
+    }
+
+    /** Планирование случайных событий: одиночные метеоры, метеорные потоки, спутники. */
+    private fun scheduleTransients(now: Long) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w < 100f || h < 100f) return
+        if (nextMeteorAt == 0L) {
+            nextMeteorAt = now + 8000L + rand.nextInt(10000)
+            nextShowerAt = now + 45000L + rand.nextInt(75000)
+            nextSatAt = now + 30000L + rand.nextInt(50000)
+        }
+        if (now >= nextMeteorAt) {
+            spawnMeteor(now, 0L, w, h, null)
+            nextMeteorAt = now + 15000L + rand.nextInt(30000)
+        }
+        if (now >= nextShowerAt) {
+            // Метеорный поток: несколько метеоров из одной области неба за 4 секунды
+            val rx = w * (0.12f + rand.nextFloat() * 0.76f)
+            val ry = -h * (0.05f + rand.nextFloat() * 0.30f)
+            val count = 6 + rand.nextInt(4)
+            for (i in 0 until count) {
+                spawnMeteor(now, rand.nextInt(4200).toLong(), w, h, floatArrayOf(rx, ry))
+            }
+            fastUntil = max(fastUntil, now + 5600L)
+            nextShowerAt = now + 110000L + rand.nextInt(170000)
+        }
+        if (now >= nextSatAt && satellite == null) {
+            spawnSatellite(now, w, h)
+            nextSatAt = now + 130000L + rand.nextInt(170000)
+        }
+    }
+
+    private fun spawnMeteor(now: Long, delay: Long, w: Float, h: Float, radiant: FloatArray?) {
+        val x0 = (-0.12f + rand.nextFloat() * 1.24f) * w
+        val y0 = (-0.06f + rand.nextFloat() * 0.58f) * h
+        val ang: Float
+        if (radiant != null) {
+            var dx = x0 - radiant[0]
+            var dy = y0 - radiant[1]
+            val n = sqrt(dx * dx + dy * dy)
+            if (n < 1f) {
+                dx = 0f; dy = 1f
+            } else {
+                dx /= n; dy /= n
+            }
+            ang = atan2(dy, dx) + (rand.nextFloat() - 0.5f) * 0.36f
+        } else {
+            val base = 0.55f + rand.nextFloat() * 0.60f // 31°..66° вниз
+            ang = if (rand.nextBoolean()) base else (Math.PI.toFloat() - base)
+        }
+        val dx = cos(ang)
+        val dy = sin(ang)
+        val scale = (w / 1920f).coerceAtLeast(0.5f)
+        val speed = (1.0f + rand.nextFloat() * 0.9f) * scale
+        val life = 620L + rand.nextInt(520)
+        val len = (140f + rand.nextFloat() * 190f) * scale
+        val width = (1.3f + rand.nextFloat() * 1.1f) * density
+        val bright = 0.7f + rand.nextFloat() * 0.3f
+        meteors.add(Meteor(x0, y0, dx, dy, len, speed, now + delay, life, width, bright))
+        fastUntil = max(fastUntil, now + delay + life + 120L)
+    }
+
+    private fun spawnSatellite(now: Long, w: Float, h: Float) {
+        val fromLeft = rand.nextBoolean()
+        val x0 = if (fromLeft) -50f else w + 50f
+        val y0 = h * (0.05f + rand.nextFloat() * 0.45f)
+        val x1 = if (fromLeft) w + 50f else -50f
+        val y1 = h * (0.15f + rand.nextFloat() * 0.55f)
+        val dist = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
+        val speed = 45f + rand.nextFloat() * 30f // px/s
+        val life = (dist / speed * 1000f).toLong().coerceAtLeast(8000L)
+        satellite = Satellite(x0, y0, (x1 - x0) / life, (y1 - y0) / life, now, life)
+        fastUntil = max(fastUntil, now + life + 120L)
+    }
+
+    private fun drawTransients(canvas: Canvas, w: Float, h: Float, now: Long) {
+        // Спутник: яркая движущаяся точка с коротким следом и лёгким мерцанием
+        val s = satellite
+        if (s != null) {
+            val age = now - s.startMs
+            if (age < 0 || age > s.lifeMs) {
+                if (age > s.lifeMs) satellite = null
+            } else {
+                val x = s.x0 + s.vx * age
+                val y = s.y0 + s.vy * age
+                if (x > -60f && x < w + 60f && y > -60f && y < h + 60f) {
+                    val blink = 0.55f + 0.45f * sin((now % 2600L).toFloat() / 2600f * (Math.PI.toFloat() * 6f))
+                    val trailMs = 420f
+                    meteorPaint.color = Color.argb((70f * blink).toInt().coerceIn(0, 255), 205, 226, 255)
+                    meteorPaint.strokeWidth = 1.4f * density
+                    canvas.drawLine(x - s.vx * trailMs, y - s.vy * trailMs, x, y, meteorPaint)
+                    meteorHeadPaint.color = Color.argb((46f * blink).toInt().coerceIn(0, 255), 200, 222, 255)
+                    canvas.drawCircle(x, y, 4.6f * density, meteorHeadPaint)
+                    meteorHeadPaint.color = Color.argb((235f * blink).toInt().coerceIn(0, 255), 245, 250, 255)
+                    canvas.drawCircle(x, y, 1.5f * density, meteorHeadPaint)
+                }
+            }
+        }
+        // Метеоры: след с яркой головой, гаснет к концу жизни
+        val it = meteors.iterator()
+        while (it.hasNext()) {
+            val m = it.next()
+            val age = now - m.startMs
+            if (age < 0) continue
+            if (age > m.lifeMs) {
+                it.remove()
+                continue
+            }
+            val t = age.toFloat()
+            val hx = m.x0 + m.dx * m.speed * t
+            val hy = m.y0 + m.dy * m.speed * t
+            val tx = hx - m.dx * m.len
+            val ty = hy - m.dy * m.len
+            val p = t / m.lifeMs
+            val fade = (1f - p).coerceIn(0f, 1f)
+            val a = (255f * fade * m.brightness).toInt().coerceIn(0, 255)
+            meteorHeadPaint.color = Color.argb(a / 5, 220, 235, 255)
+            canvas.drawCircle(hx, hy, 4.5f * density, meteorHeadPaint)
+            meteorPaint.color = Color.argb((a * 0.75f).toInt().coerceIn(0, 255), 226, 238, 255)
+            meteorPaint.strokeWidth = m.width
+            canvas.drawLine(tx, ty, hx, hy, meteorPaint)
+            meteorHeadPaint.color = Color.argb(a, 255, 255, 255)
+            canvas.drawCircle(hx, hy, m.width * 0.9f, meteorHeadPaint)
         }
     }
 }
