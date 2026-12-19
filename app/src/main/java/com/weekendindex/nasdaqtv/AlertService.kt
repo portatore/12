@@ -91,6 +91,8 @@ class AlertService : Service() {
                                 Notifier.notifyAlert(this@AlertService, title, e.text)
                                 Notifier.playTone(this@AlertService, e.up)
                             }
+                            // Плашка внизу экрана поверх фильма/другого приложения
+                            AlertOverlay.show(this@AlertService, title, events)
                         }
                     }
                 }

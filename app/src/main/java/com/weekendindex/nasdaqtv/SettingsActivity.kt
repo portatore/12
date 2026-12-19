@@ -1,5 +1,6 @@
 package com.weekendindex.nasdaqtv
 
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -40,8 +41,28 @@ class SettingsActivity : AppCompatActivity() {
             Notifier.createChannels(this)
             Notifier.notifyAlert(this, "Проверка уведомления", "Так будет выглядеть уведомление о цене")
             Notifier.playTone(this, true)
-            Toast.makeText(this, "Тестовое уведомление отправлено", Toast.LENGTH_SHORT).show()
+            if (AlertOverlay.canDraw(this)) {
+                // Демонстрация всплывающей плашки (в фоне такие же появляются поверх фильмов)
+                AlertOverlay.show(
+                    this,
+                    "Nasdaq 100",
+                    listOf(
+                        AlertEngine.Event(
+                            up = true,
+                            text = "Пробитие максимума цены за день",
+                            kind = AlertEngine.Kind.DAY_HIGH,
+                            price = 27955.5,
+                            level = 27949.0
+                        )
+                    )
+                )
+                Toast.makeText(this, "Тестовое уведомление отправлено", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Для плашки включите «Поверх других приложений»", Toast.LENGTH_LONG).show()
+                AlertOverlay.openSettings(this)
+            }
         }
+        b.btnOverlayPerm.setOnClickListener { AlertOverlay.openSettings(this) }
 
         b.btnSave.setOnClickListener {
             Prefs.setSymbol(this, b.inputSymbol.text.toString().ifBlank { "nasdaq" })
@@ -74,5 +95,20 @@ class SettingsActivity : AppCompatActivity() {
         b.btnCancel.setOnClickListener { finish() }
 
         b.inputSymbol.requestFocus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateOverlayStatus()
+    }
+
+    private fun updateOverlayStatus() {
+        val ok = AlertOverlay.canDraw(this)
+        b.overlayStatus.text = if (ok) {
+            "Плашки поверх фильмов: разрешены"
+        } else {
+            "Плашки поверх фильмов: не разрешены — включите «Поверх других приложений»"
+        }
+        b.overlayStatus.setTextColor(Color.parseColor(if (ok) "#34D399" else "#FFB020"))
     }
 }

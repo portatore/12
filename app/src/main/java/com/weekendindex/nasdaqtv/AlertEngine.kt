@@ -13,7 +13,27 @@ import kotlin.math.abs
  * Работает в главном потоке процесса.
  */
 object AlertEngine {
-    data class Event(val up: Boolean, val text: String)
+    enum class Kind {
+        LEVEL_ABOVE,   // пробой установленной цены вверх
+        LEVEL_BELOW,   // пробой установленной цены вниз
+        DAY_HIGH,      // пробой максимума цены за день
+        DAY_LOW,       // пробой минимума цены за день
+        IMPULSE        // импульс: изменение цены на X% за N минут
+    }
+
+    /**
+     * @param up направление события (рост — зелёный, падение — красный)
+     * @param text короткий заголовок события
+     * @param price текущая цена в момент события
+     * @param level пробитый уровень (установленная цена, предыдущий максимум/минимум)
+     */
+    data class Event(
+        val up: Boolean,
+        val text: String,
+        val kind: Kind = Kind.IMPULSE,
+        val price: Double? = null,
+        val level: Double? = null,
+    )
 
     private var lastPrice: Double? = null
     private var aboveState = false
@@ -54,7 +74,7 @@ object AlertEngine {
         val events = mutableListOf<Event>()
         val mode = Prefs.alertMode(ctx)
 
-        // Уровень "выше"
+        // Установленная цена: уровень "выше"
         val above = Prefs.alertAbove(ctx).trim().replace(',', '.').toDoubleOrNull()
         if (above != null) {
             val isAbove = p >= above
@@ -62,12 +82,20 @@ object AlertEngine {
             else (isAbove && !aboveState)
             if (hit && now - lastAboveFire > 60_000L) {
                 lastAboveFire = now
-                events.add(Event(true, "Цена выше уровня: ${fmt(p)} ≥ ${fmt(above)}"))
+                events.add(
+                    Event(
+                        up = true,
+                        text = "Пробитие установленной цены ${fmt(above)}",
+                        kind = Kind.LEVEL_ABOVE,
+                        price = p,
+                        level = above
+                    )
+                )
             }
             aboveState = isAbove
         } else aboveState = false
 
-        // Уровень "ниже"
+        // Установленная цена: уровень "ниже"
         val below = Prefs.alertBelow(ctx).trim().replace(',', '.').toDoubleOrNull()
         if (below != null) {
             val isBelow = p <= below
@@ -75,22 +103,46 @@ object AlertEngine {
             else (isBelow && !belowState)
             if (hit && now - lastBelowFire > 60_000L) {
                 lastBelowFire = now
-                events.add(Event(false, "Цена ниже уровня: ${fmt(p)} ≤ ${fmt(below)}"))
+                events.add(
+                    Event(
+                        up = false,
+                        text = "Пробитие установленной цены ${fmt(below)}",
+                        kind = Kind.LEVEL_BELOW,
+                        price = p,
+                        level = below
+                    )
+                )
             }
             belowState = isBelow
         } else belowState = false
 
-        // Пробой 24ч максимума/минимума
+        // Пробой максимума/минимума цены за день (24ч)
         if (Prefs.breakoutAlert(ctx)) {
             val ph = prevHigh24
             val pl = prevLow24
             if (ph != null && p > ph && now - lastBreakoutUp > 300_000L) {
                 lastBreakoutUp = now
-                events.add(Event(true, "Пробой 24ч максимума: ${fmt(p)}"))
+                events.add(
+                    Event(
+                        up = true,
+                        text = "Пробитие максимума цены за день",
+                        kind = Kind.DAY_HIGH,
+                        price = p,
+                        level = ph
+                    )
+                )
             }
             if (pl != null && p < pl && now - lastBreakoutDown > 300_000L) {
                 lastBreakoutDown = now
-                events.add(Event(false, "Пробой 24ч минимума: ${fmt(p)}"))
+                events.add(
+                    Event(
+                        up = false,
+                        text = "Пробитие минимума цены за день",
+                        kind = Kind.DAY_LOW,
+                        price = p,
+                        level = pl
+                    )
+                )
             }
         }
         q.high24h?.let { prevHigh24 = it }
@@ -114,10 +166,26 @@ object AlertEngine {
                 val delta = (p - base) / base * 100.0
                 if (delta >= impulsePct && now - lastImpulseUp > 300_000L) {
                     lastImpulseUp = now
-                    events.add(Event(true, "Импульс: +${fmt2(delta)}% за $impulseMin мин (${fmt(p)})"))
+                    events.add(
+                        Event(
+                            up = true,
+                            text = "Импульс: +${fmt2(delta)}% за $impulseMin мин",
+                            kind = Kind.IMPULSE,
+                            price = p,
+                            level = base
+                        )
+                    )
                 } else if (delta <= -impulsePct && now - lastImpulseDown > 300_000L) {
                     lastImpulseDown = now
-                    events.add(Event(false, "Импульс: ${fmt2(delta)}% за $impulseMin мин (${fmt(p)})"))
+                    events.add(
+                        Event(
+                            up = false,
+                            text = "Импульс: ${fmt2(delta)}% за $impulseMin мин",
+                            kind = Kind.IMPULSE,
+                            price = p,
+                            level = base
+                        )
+                    )
                 }
             }
         }
@@ -130,6 +198,19 @@ object AlertEngine {
             }
         }
         return events
+    }
+
+    /** Вторая строка для всплывающей плашки: название инструмента, текущая цена и пробитый уровень. */
+    fun detail(e: Event, title: String): String {
+        val price = e.price?.let { fmt(it) } ?: "—"
+        return when (e.kind) {
+            Kind.DAY_HIGH, Kind.DAY_LOW -> {
+                val lvl = e.level?.let { fmt(it) }
+                if (lvl != null) "$title • $price  (было $lvl)" else "$title • $price"
+            }
+            Kind.LEVEL_ABOVE, Kind.LEVEL_BELOW -> "$title • текущая цена $price"
+            Kind.IMPULSE -> "$title • $price"
+        }
     }
 
     fun fmt(v: Double): String {

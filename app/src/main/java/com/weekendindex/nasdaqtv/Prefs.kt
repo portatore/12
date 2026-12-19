@@ -80,4 +80,8 @@ object Prefs {
     // Кэш последней котировки (JSON ответа API) для оффлайн-режима.
     fun lastQuote(ctx: Context): String = sp(ctx).getString("last_quote", "") ?: ""
     fun setLastQuote(ctx: Context, v: String) = sp(ctx).edit().putString("last_quote", v).apply()
+
+    // Подсказка о разрешении «Поверх других приложений» уже показывалась.
+    fun overlayAsked(ctx: Context): Boolean = sp(ctx).getBoolean("overlay_asked", false)
+    fun setOverlayAsked(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("overlay_asked", v).apply()
 }

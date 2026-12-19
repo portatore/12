@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity() {
 
         Notifier.createChannels(this)
         requestNotifPermissionIfNeeded()
+        requestOverlayPermissionIfNeeded()
         startAlertService()
 
         binding.btnSettings.setOnClickListener { openSettings() }
@@ -720,6 +721,23 @@ class MainActivity : AppCompatActivity() {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
             }
         }
+    }
+
+    /**
+     * Разрешение «Поверх других приложений» нужно для всплывающей плашки внизу экрана,
+     * когда приложение в фоне (например, во время просмотра фильма). Спрашиваем один раз;
+     * позже разрешение можно выдать в Настройках приложения.
+     */
+    private fun requestOverlayPermissionIfNeeded() {
+        if (AlertOverlay.canDraw(this)) return
+        if (Prefs.overlayAsked(this)) return
+        Prefs.setOverlayAsked(this, true)
+        Toast.makeText(
+            this,
+            "Для плашек уведомлений поверх фильмов включите «Поверх других приложений» для Nasdaq TV Dashboard",
+            Toast.LENGTH_LONG
+        ).show()
+        AlertOverlay.openSettings(this)
     }
 
     private fun applyDrift() {
